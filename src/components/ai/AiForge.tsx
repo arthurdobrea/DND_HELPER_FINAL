@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { aiDelete, aiGenerate, aiHistory, aiItemToShop, aiRefine, aiStar, aiUpdate, type AiResult } from "@/app/ai-forge-actions";
+import { aiDelete, aiGenerate, aiGiveToHero, aiHistory, aiItemToShop, aiRefine, aiStar, aiUpdate, type AiResult } from "@/app/ai-forge-actions";
+import type { HeroPick } from "@/lib/heroes";
 import { createForgedNpc } from "@/app/forge-actions";
 import { stashCatch } from "@/app/fishing-actions";
 import { AI_KINDS, defaultOptions, entitySubtitle, fishingTierOf, type AiCreation, type AiEntity, type AiKind, type AiOptions, type AiQuality } from "@/lib/ai-forge";
@@ -36,7 +37,7 @@ const options = (map: Record<string, string>) =>
 const fileName = (s: string) => `${(s.trim() || "NPC").replace(/[\\/:*?"<>|]+/g, "_")}.pdf`;
 const isRedirect = (e: unknown) => !!e && typeof e === "object" && "digest" in e && String((e as { digest?: unknown }).digest).startsWith("NEXT_REDIRECT");
 
-export function AiForge({ initialHistory, enabled, openId }: { initialHistory: AiCreation[]; enabled: boolean; openId?: number }) {
+export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { initialHistory: AiCreation[]; enabled: boolean; openId?: number; heroes?: HeroPick[] }) {
   const [kind, setKind] = useState<AiKind>(() => initialHistory.find((c) => c.id === openId)?.kind ?? "monster");
   const [prompts, setPrompts] = useState<Record<AiKind, string>>({ monster: "", spell: "", item: "" });
   const [opts, setOpts] = useState<AiOptions>(defaultOptions);
@@ -55,6 +56,23 @@ export function AiForge({ initialHistory, enabled, openId }: { initialHistory: A
   const [editing, setEditing] = useState<AiEntity | null>(null);
   const [rows, setRows] = useState<AbilityRow[]>([]);
   const [saving, setSaving] = useState(false);
+  const [heroId, setHeroId] = useState<number>(heroes[0]?.id ?? 0);
+  const [giving, setGiving] = useState(false);
+
+  async function giveToHero() {
+    if (!current || !heroId) return;
+    setGiving(true);
+    setError(null);
+    try {
+      const err = await aiGiveToHero(current.id, heroId);
+      if (err) setError(err);
+      else say(`Отдано: ${heroes.find((h) => h.id === heroId)?.name ?? "герою"} получит в приложении`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось отдать");
+    } finally {
+      setGiving(false);
+    }
+  }
 
   const set = (p: Partial<AiOptions>) => setOpts((o) => ({ ...o, ...p }));
   const say = (msg: string) => {
@@ -476,6 +494,20 @@ export function AiForge({ initialHistory, enabled, openId }: { initialHistory: A
                     🎣 В заготовки рыбалки
                   </button>
                 </>
+              )}
+              {heroes.length > 0 && (
+                <div className="card space-y-1 p-2">
+                  <select value={heroId} onChange={(e) => setHeroId(Number(e.target.value))} className="input w-full py-1 text-sm" aria-label="Герой">
+                    {heroes.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {h.online ? "🟢" : "🔴"} {h.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className="btn w-full text-sm" disabled={giving || !heroId} onClick={() => void giveToHero()} title="Отправить в приложение игрока">
+                    {giving ? "…" : current.kind === "monster" ? "🐾 Дать зверя" : current.kind === "spell" ? "📜 Дать свиток" : "🎁 Дать вещь"}
+                  </button>
+                </div>
               )}
               <button type="button" className={`btn w-full ${current.starred ? "text-accent" : ""}`} onClick={() => void toggleStar(current)}>
                 {current.starred ? "★ В избранном" : "☆ В избранное"}

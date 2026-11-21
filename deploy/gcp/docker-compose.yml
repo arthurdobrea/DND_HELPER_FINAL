@@ -1,0 +1,59 @@
+# Продакшен в Google Cloud (виртуальная машина Compute Engine). Запуск из папки deploy/gcp:
+#   docker compose up -d --build
+# Настройки — в deploy/gcp/.env (пример: .env.example рядом). Инструкция — DEPLOY.md.
+services:
+  app:
+    build: ../..
+    container_name: dnd-helper
+    environment:
+      # Ключ входа обязателен: сайт смотрит в интернет
+      - ACCESS_KEY=${ACCESS_KEY:?Задайте ACCESS_KEY в deploy/gcp/.env}
+      # Публичный адрес: по нему страница «Подключение» рисует QR, а /api/sync/hello подсказывает приложению wss://…/live
+      - PUBLIC_URL=https://${DOMAIN:?Задайте DOMAIN в deploy/gcp/.env}
+      - LIBRETRANSLATE_URL=${LIBRETRANSLATE_URL:-http://libretranslate:5000}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      - GEMINI_MODEL_QUALITY=${GEMINI_MODEL_QUALITY:-gemini-3.5-flash}
+    volumes:
+      # База (app.db), PDF-книги, карты, файлы героев игроков и веб-сборка приложения игрока (data/player)
+      - ./data:/data
+    # Наружу порты не открываем: всё идёт через Caddy (HTTPS)
+    expose:
+      - "3000"
+      - "3001"
+    restart: unless-stopped
+
+  # HTTPS с бесплатным сертификатом Let's Encrypt (получает и продлевает сам). /live — WebSocket «звонков» на порт 3001.
+  caddy:
+    image: caddy:2
+    container_name: dnd-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  # Автоперевод описаний (локальный, бесплатный). Требует ~1,5–2 ГБ памяти: на машине e2-small его лучше выключить
+  # (закомментировать блок и задать LIBRETRANSLATE_URL= пустым в .env).
+  libretranslate:
+    image: libretranslate/libretranslate:latest
+    container_name: dnd-libretranslate
+    environment:
+      - LT_LOAD_ONLY=en,ru
+      - LT_DISABLE_WEB_UI=true
+      - LT_UPDATE_MODELS=false
+    volumes:
+      - libretranslate_models:/home/libretranslate/.local:rw
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
+  libretranslate_models:

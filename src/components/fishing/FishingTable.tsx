@@ -216,7 +216,7 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
     if (hero && current.kind !== "creature") {
       const r = await giveCatch(hero.id, current);
       if (!r.ok) return setError(r.error ?? "Не удалось выдать");
-      say(`Записано в лист: ${hero.name}`);
+      say(hero.app ? `Отправлено в приложение: ${hero.name}` : `Записано в лист: ${hero.name}`);
     }
     pushLog({ at: Date.now(), title: catchTitle(current), kind: current.kind, tier: current.tier, who: hero?.name ?? "" });
     reset();
@@ -285,6 +285,7 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
               <option value={0}>— никто —</option>
               {party.map((p) => (
                 <option key={p.id} value={p.id}>
+                  {p.app ? "📱 " : ""}
                   {p.name}
                 </option>
               ))}

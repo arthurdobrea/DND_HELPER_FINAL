@@ -113,6 +113,8 @@ export function CharacterSheet({
   const [hpAmount, setHpAmount] = useState("");
   const [deleting, startDelete] = useTransition();
   const sheetRef = useRef(initial);
+  // Лист, от которого мастер начал править: на сервер уходят только изменённые поля (игрок мог прислать свои)
+  const baseRef = useRef(initial);
   const router = useRouter();
   const lastSpells = useRef(JSON.stringify([initial.spells, initial.slots.map((x) => x.max)]));
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -125,8 +127,9 @@ export function CharacterSheet({
     const data = sheetRef.current;
     setStatus("saving");
     const spellsKey = JSON.stringify([data.spells, data.slots.map((x) => x.max)]);
-    saveCharacter(id, data)
+    saveCharacter(id, data, baseRef.current)
       .then(() => {
+        baseRef.current = data;
         setStatus(dirty.current ? "dirty" : "saved");
         if (refreshOnSpells && spellsKey !== lastSpells.current) {
           lastSpells.current = spellsKey;
@@ -158,7 +161,7 @@ export function CharacterSheet({
     return () => {
       window.removeEventListener("beforeunload", warn);
       clearTimeout(timer.current);
-      if (dirty.current) saveCharacter(id, sheetRef.current);
+      if (dirty.current) saveCharacter(id, sheetRef.current, baseRef.current);
     };
   }, [id]);
 

@@ -19,6 +19,11 @@ import type { Item } from "@/lib/catalog";
 import { SYSTEM, TOKENS, constraints, parseVariants } from "@/lib/ai-forge-prompts";
 import { getDb, schema } from "@/lib/db";
 import { requireWorld } from "@/lib/world";
+import { findPc } from "@/lib/sync";
+import { addGift, customGift, giftFromItem } from "@/lib/gifts";
+import { addCreatureGift } from "@/lib/creature-gifts";
+import { draftToCreature } from "@/lib/forge-creature";
+import { notifyHero } from "@/lib/live";
 
 /** Сколько обычных (не ⭐) записей истории хранить в мире. */
 const HISTORY_LIMIT = 60;
@@ -308,3 +313,31 @@ const TIER_ORDER_TEXT: Partial<Record<TierId, string>> = {
   "very-rare": "древняя тайна, затрагивающая королевство",
   legendary: "легенда, способная изменить мир",
 };
+
+// ---------- Отдать герою из приложения игрока ----------
+
+/** Предмет → вещь, заклинание → свиток, существо → «Мои существа» у игрока. Ошибка — текст, иначе null. */
+export async function aiGiveToHero(id: number, heroId: number): Promise<string | null> {
+  const world = await requireWorld();
+  const pc = findPc(Number(heroId));
+  if (!pc || pc.worldId !== world.id) return "Герой не найден";
+  const row = getDb()
+    .select()
+    .from(schema.aiCreations)
+    .where(and(eq(schema.aiCreations.id, Number(id)), eq(schema.aiCreations.worldId, world.id)))
+    .get();
+  const c = row && toCreation(row);
+  if (!c) return "Запись не найдена";
+  const e = c.entity;
+  let ok: unknown;
+  if (e.kind === "item") ok = addGift(pc.id, giftFromItem(e.item, 1));
+  else if (e.kind === "spell") {
+    const lvl = e.spell.level ? `${e.spell.level} круг` : "заговор";
+    const desc = `Свиток заклинания (${lvl}).\n\n${e.spell.desc}${e.spell.higherLevel ? `\n\nНа более высоких кругах. ${e.spell.higherLevel}` : ""}`;
+    ok = addGift(pc.id, { ...customGift(`Свиток: ${e.spell.name}`, 1, desc.slice(0, 4000), 0), category: "consumable" });
+  } else ok = addCreatureGift(pc.id, draftToCreature(e.draft, `forge-${c.id}`));
+  if (!ok) return "У героя уже много неполученного: пусть подключится";
+  notifyHero(pc.id);
+  revalidatePath("/heroes");
+  return null;
+}

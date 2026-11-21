@@ -1,0 +1,13 @@
+{$DOMAIN} {
+	encode gzip
+
+	# WebSocket живой связи (src/lib/live.ts): wss://<домен>/live?hero=…&key=…
+	@live path /live /live/*
+	handle @live {
+		reverse_proxy app:3001
+	}
+
+	handle {
+		reverse_proxy app:3000
+	}
+}

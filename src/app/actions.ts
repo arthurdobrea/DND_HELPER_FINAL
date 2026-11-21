@@ -34,6 +34,7 @@ import { addCreatureGift } from "@/lib/creature-gifts";
 import { monsterToCreature } from "@/lib/monster-creature";
 import { resolveMonster } from "@/lib/custom-monsters";
 import { notifyBattle, notifyHero } from "@/lib/live";
+import { changedKeys, noteMasterEdit } from "@/lib/master-edits";
 import { applyDamage, applyHeal, emptySheet, initiative, normalizeSheet, type CharacterSheet } from "@/lib/character";
 import { emptyBattle, sanitizeBattle, uid, type Battle, type Combatant, type Loot } from "@/lib/battle";
 import { rollLoot as rollMonsterLoot } from "@/lib/battle-loot";
@@ -431,15 +432,24 @@ export async function createCharacter(formData: FormData) {
   redirect(`/characters/${row.id}`);
 }
 
-/** Автосохранение листа (вызывается с задержкой после правок). */
-export async function saveCharacter(id: number, sheet: CharacterSheet) {
+/**
+ * Автосохранение листа (вызывается с задержкой после правок). base — лист, от которого мастер начал править:
+ * тогда записываются только поля, которые мастер реально изменил, а то, что за это время прислал игрок, не затирается.
+ */
+export async function saveCharacter(id: number, sheet: CharacterSheet, base?: CharacterSheet) {
   const world = await requireWorld();
-  const clean = normalizeSheet(sheet);
-  getDb()
-    .update(schema.characters)
+  const db = getDb();
+  const row = db.select().from(schema.characters).where(characterWhere(id, world.id)).get();
+  if (!row) return;
+  const current = normalizeSheet(JSON.parse(row.data));
+  const incoming = normalizeSheet(sheet);
+  const keys = base ? changedKeys(normalizeSheet(base), incoming) : changedKeys(current, incoming);
+  const clean = base ? normalizeSheet({ ...current, ...Object.fromEntries(keys.map((k) => [k, incoming[k as keyof CharacterSheet]])) }) : incoming;
+  db.update(schema.characters)
     .set({ name: clean.name.trim() || "Без имени", data: JSON.stringify(clean), updatedAt: new Date() })
     .where(characterWhere(id, world.id))
     .run();
+  noteMasterEdit(id, keys);
   notifyHero(id);
   revalidatePath("/characters");
 }
@@ -456,6 +466,7 @@ export async function adjustCharacterHp(id: number, delta: number) {
     .set({ data: JSON.stringify(next), updatedAt: new Date() })
     .where(characterWhere(id, world.id))
     .run();
+  noteMasterEdit(id, changedKeys(sheet, next));
   notifyHero(id);
   revalidatePath("/characters");
 }
@@ -681,6 +692,7 @@ export async function startBattleFromMonsters(picks: { key: string; count: numbe
     .values({ worldId: world.id, state: JSON.stringify(state), updatedAt: new Date() })
     .onConflictDoUpdate({ target: schema.battles.worldId, set: { state: JSON.stringify(state), updatedAt: new Date() } })
     .run();
+  notifyBattle();
   redirect("/battle");
 }
 
@@ -692,8 +704,11 @@ export async function syncBattleHp(entries: { sheetId: number; hp: number }[]) {
     const row = db.select().from(schema.characters).where(characterWhere(Number(e.sheetId), world.id)).get();
     if (!row) continue;
     const sheet = normalizeSheet(JSON.parse(row.data));
-    sheet.hpCurrent = Math.max(0, Math.min(sheet.hpMax, Math.round(Number(e.hp) || 0)));
+    const hp = Math.max(0, Math.min(sheet.hpMax, Math.round(Number(e.hp) || 0)));
+    if (hp === sheet.hpCurrent) continue;
+    sheet.hpCurrent = hp;
     db.update(schema.characters).set({ data: JSON.stringify(sheet), updatedAt: new Date() }).where(characterWhere(row.id, world.id)).run();
+    noteMasterEdit(row.id, ["hpCurrent"]);
     notifyHero(row.id);
   }
   revalidatePath("/characters");

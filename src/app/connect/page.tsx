@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import type { Metadata } from "next";
 import { getAccessKey } from "@/lib/auth";
 import { pageMeta } from "@/lib/meta";
+import { publicUrl } from "@/lib/public-url";
 
 export const metadata: Metadata = pageMeta("Подключение игроков", "📱");
 
@@ -22,7 +23,10 @@ export default async function ConnectPage({ searchParams }: PageProps<"/connect"
   // IP компа в сети: из LAN_IP (его ставит start.ps1), из ?ip=, иначе из адреса, по которому открыта страница.
   const lan = process.env.LAN_IP?.trim() || typed || (isLocal(name) ? "" : name);
   const key = getAccessKey();
-  const url = lan ? `http://${lan}:${port}/player${key ? `?key=${encodeURIComponent(key)}` : ""}` : "";
+  const q = key ? `?key=${encodeURIComponent(key)}` : "";
+  // В облаке (PUBLIC_URL) — постоянный адрес с HTTPS; дома — IP компа в сети и порт.
+  const pub = publicUrl();
+  const url = pub ? `${pub}/player${q}` : lan ? `http://${lan}:${port}/player${q}` : "";
   const svg = url ? await QRCode.toString(url, { type: "svg", margin: 2 }) : "";
 
   return (

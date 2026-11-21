@@ -43,3 +43,7 @@ next-env.d.ts
 
 # app data (SQLite + PDFs)
 /data
+
+# Деплой в облако: данные, настройки и копии на машине
+/deploy/gcp/data
+/deploy/gcp/backups

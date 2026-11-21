@@ -29,9 +29,14 @@ import type { Monster } from "@/lib/open5e";
 import { ensureTranslated } from "@/lib/translate/store";
 import { localize } from "@/lib/translate/view";
 import { requireWorld } from "@/lib/world";
+import { isAppHero } from "@/lib/heroes";
+import { addGift, customGift, giftFromItem, type Gift } from "@/lib/gifts";
+import { notifyBattle, notifyHero } from "@/lib/live";
+import { noteMasterEdit } from "@/lib/master-edits";
 
 export type StashEntry = { id: number; tier: TierId; note: string; catch: Catch };
-export type PartyMember = { id: number; name: string; level: number };
+/** app — герой из приложения игрока: ему улов уходит подарком в приложение. */
+export type PartyMember = { id: number; name: string; level: number; app: boolean };
 
 const pick = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
@@ -165,14 +170,53 @@ export async function listParty(): Promise<PartyMember[]> {
     .map((r) => {
       try {
         const s = normalizeSheet(JSON.parse(r.data));
-        return { id: r.id, name: s.name || r.name, level: s.level || 1 };
+        return { id: r.id, name: s.name || r.name, level: s.level || 1, app: isAppHero(r.id, s) };
       } catch {
-        return { id: r.id, name: r.name, level: 1 };
+        return { id: r.id, name: r.name, level: 1, app: false };
       }
     });
 }
 
-/** Выдать улов герою: строка в снаряжение, монеты — в кошелёк. */
+/** Подарки в приложение игрока для улова (вещь — как вещь, остальное — своей вещью с описанием). Монеты отдельно. */
+function catchGifts(c: Catch): Omit<Gift, "id">[] {
+  if (c.kind === "item" && c.item) return [giftFromItem(c.item, 1)];
+  if (c.kind === "scroll" && c.spell) {
+    const lvl = c.spell.level ? `${c.spell.level} круг` : "заговор";
+    const desc = `Свиток заклинания (${lvl}). Сл спасброска ${c.scroll?.dc}, бонус атаки +${c.scroll?.attack}.\n\n${c.spell.desc}${c.spell.higherLevel ? `\n\nНа более высоких кругах. ${c.spell.higherLevel}` : ""}`;
+    return [{ ...customGift(`Свиток: ${c.spell.name}`, 1, desc.slice(0, 4000), 0), category: "consumable" }];
+  }
+  if (c.kind === "treasure" && c.treasure) {
+    // Камни и украшения — вещами с ценой (их можно продать), монеты идут в кошелёк листа
+    return c.treasure.lines
+      .filter((l) => !l.startsWith("Монеты:"))
+      .map((l) => {
+        const m = /по (\d+) зм: (.+)$/.exec(l);
+        if (!m) return customGift(l.slice(0, 120), 1, l, 0);
+        const names = m[2].split(", ");
+        return customGift(l.split(" по ")[0], names.length, names.join(", "), 0, Number(m[1]));
+      });
+  }
+  if (c.kind === "hook" && c.hook) return [customGift("Находка из воды", 1, c.hook, 0)];
+  if (c.kind === "junk" && c.junk) return [customGift(c.junk.slice(0, 120), 1, c.junk, 0)];
+  return [];
+}
+
+/** Монеты из строки «Монеты: 3 зм, 17 см» — в кошелёк листа. */
+function addCoins(sheet: ReturnType<typeof normalizeSheet>, line: string): boolean {
+  const m = /^Монеты: (.+)$/.exec(line);
+  if (!m) return false;
+  for (const part of m[1].split(", ")) {
+    const [n, unit] = part.split(" ");
+    const key = ({ пм: "pp", зм: "gp", см: "sp", мм: "cp" } as const)[unit as "пм"];
+    if (key) sheet.coins[key] += Number(n) || 0;
+  }
+  return true;
+}
+
+/**
+ * Выдать улов герою. Герою из приложения игрока — подарком в приложение (очередь, как «Дать вещь»), монеты — в кошелёк
+ * листа с защитой от перезаписи. Обычному персонажу — строкой в снаряжение, монеты — в кошелёк.
+ */
 export async function giveCatch(characterId: number, input: Catch): Promise<{ ok: boolean; error?: string }> {
   const world = await requireWorld();
   const db = getDb();
@@ -184,25 +228,36 @@ export async function giveCatch(characterId: number, input: Catch): Promise<{ ok
   if (!row) return { ok: false, error: "Герой не найден" };
   const sheet = normalizeSheet(JSON.parse(row.data));
   const c = input ?? ({} as Catch);
+  if (c.kind === "creature") return { ok: false, error: "Существо в снаряжение не положить" };
+  const coinLines = c.kind === "treasure" ? (c.treasure?.lines ?? []).filter((l) => l.startsWith("Монеты:")) : [];
+
+  if (row.kind === "pc" && isAppHero(row.id, sheet)) {
+    for (const g of catchGifts(c)) if (!addGift(row.id, g)) return { ok: false, error: "У героя уже много неполученных вещей: пусть подключится" };
+    if (coinLines.length) {
+      const before = JSON.stringify(sheet.coins);
+      coinLines.forEach((l) => addCoins(sheet, l));
+      if (JSON.stringify(sheet.coins) !== before) {
+        db.update(schema.characters).set({ data: JSON.stringify(sheet), updatedAt: new Date() }).where(eq(schema.characters.id, row.id)).run();
+        noteMasterEdit(row.id, ["coins"]);
+      }
+    }
+    notifyHero(row.id);
+    revalidatePath("/heroes");
+    return { ok: true };
+  }
+
   const lines: string[] = [];
   if (c.kind === "item" && c.item) lines.push(`${c.item.name} (выловлено)`);
   else if (c.kind === "scroll" && c.spell) lines.push(`Свиток заклинания «${c.spell.name}» (${c.spell.level ? `${c.spell.level} круг` : "заговор"}, Сл ${c.scroll?.dc}, +${c.scroll?.attack} к атаке)`);
   else if (c.kind === "treasure" && c.treasure) {
-    for (const l of c.treasure.lines) {
-      const m = /^Монеты: (.+)$/.exec(l);
-      if (m) {
-        for (const part of m[1].split(", ")) {
-          const [n, unit] = part.split(" ");
-          const key = ({ пм: "pp", зм: "gp", см: "sp", мм: "cp" } as const)[unit as "пм"];
-          if (key) sheet.coins[key] += Number(n) || 0;
-        }
-      } else lines.push(l);
-    }
+    for (const l of c.treasure.lines) if (!addCoins(sheet, l)) lines.push(l);
   } else if (c.kind === "hook" && c.hook) lines.push(`Находка: ${c.hook}`);
   else if (c.kind === "junk" && c.junk) lines.push(c.junk);
   else return { ok: false, error: "Это нельзя положить в снаряжение" };
   if (lines.length) sheet.equipment = [sheet.equipment.trim(), ...lines.map((l) => `• ${String(l).slice(0, 400)}`)].filter(Boolean).join("\n");
   db.update(schema.characters).set({ data: JSON.stringify(sheet), updatedAt: new Date() }).where(eq(schema.characters.id, row.id)).run();
+  noteMasterEdit(row.id, ["equipment", "coins"]);
+  notifyHero(row.id);
   revalidatePath(`/characters/${row.id}`);
   return { ok: true };
 }
@@ -242,6 +297,7 @@ export async function creatureToBattle(monsterKey: string) {
     .values({ worldId: world.id, state: JSON.stringify(state), updatedAt: new Date() })
     .onConflictDoUpdate({ target: schema.battles.worldId, set: { state: JSON.stringify(state), updatedAt: new Date() } })
     .run();
+  notifyBattle();
   redirect("/battle");
 }
 
