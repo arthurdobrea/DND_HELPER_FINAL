@@ -2,6 +2,7 @@
  * Обмен с приложением игрока DnD Tracker: общие помощники для /api/sync/*.
  * Игрок присылает свой лист и опрашивает сервер раз в несколько секунд (HTTP JSON, без WebSocket).
  */
+import { readHours } from "@/lib/world-time";
 import fs from "node:fs";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
@@ -43,6 +44,8 @@ export function pcView(row: { id: number; worldId: number; name: string; data: s
     gifts: readGifts(row.id),
     /** Звери от мастера, которых приложение ещё не забрало. */
     creatures: readCreatureGifts(row.id),
+    /** Время в мире, часов с начала кампании: приложение уменьшает сроки хранения вещей на разницу. */
+    hours: readHours(row.worldId),
   };
 }
 
