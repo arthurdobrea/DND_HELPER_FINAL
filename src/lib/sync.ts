@@ -12,6 +12,7 @@ import { CORS_HEADERS } from "@/lib/sync-cors";
 import { ordered, sideOf, type Battle } from "@/lib/battle";
 import { readGifts } from "@/lib/gifts";
 import { readCreatureGifts } from "@/lib/creature-gifts";
+import { readHours } from "@/lib/world-time";
 
 export { CORS_HEADERS, SYNC_KEY_HEADER, SYNC_CLIENT_HEADER } from "@/lib/sync-cors";
 
@@ -43,6 +44,8 @@ export function pcView(row: { id: number; worldId: number; name: string; data: s
     gifts: readGifts(row.id),
     /** Звери от мастера, которых приложение ещё не забрало. */
     creatures: readCreatureGifts(row.id),
+    /** Время в мире, часов с начала кампании: приложение уменьшает сроки хранения вещей на разницу. */
+    hours: readHours(row.worldId),
   };
 }
 

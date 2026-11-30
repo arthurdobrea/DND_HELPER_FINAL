@@ -23,6 +23,9 @@ export type Gift = {
   damage: string;
   damageType: string;
   properties: string[];
+  /** Вещь передал другой герой (из приложения игрока): его имя и вещь целиком в формате приложения. */
+  from?: string;
+  item?: unknown;
 };
 
 const file = (heroId: number) => path.join(DATA_DIR, "tracker", `gifts-${heroId}.json`);
