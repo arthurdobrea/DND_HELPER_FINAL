@@ -2,7 +2,6 @@
  * Обмен с приложением игрока DnD Tracker: общие помощники для /api/sync/*.
  * Игрок присылает свой лист и опрашивает сервер раз в несколько секунд (HTTP JSON, без WebSocket).
  */
-import { readHours } from "@/lib/world-time";
 import fs from "node:fs";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
@@ -13,6 +12,7 @@ import { CORS_HEADERS } from "@/lib/sync-cors";
 import { ordered, sideOf, type Battle } from "@/lib/battle";
 import { readGifts } from "@/lib/gifts";
 import { readCreatureGifts } from "@/lib/creature-gifts";
+import { readHours } from "@/lib/world-time";
 
 export { CORS_HEADERS, SYNC_KEY_HEADER, SYNC_CLIENT_HEADER } from "@/lib/sync-cors";
 
