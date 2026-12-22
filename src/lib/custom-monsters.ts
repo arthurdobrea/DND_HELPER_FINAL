@@ -1,11 +1,11 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getMonsterRaw } from "@/lib/catalog";
 import { getDb, schema } from "@/lib/db";
 import { getMonster, type Monster } from "@/lib/open5e";
 import type { RawMonster } from "@/lib/catalog/monsters";
 import { normalizeSheet } from "@/lib/character";
 import { CR_LIST } from "@/lib/cr";
-import { blankDraft, draftFromMonster, sanitizeDraft, textAbility, type ForgeDraft } from "@/lib/forge";
+import { blankDraft, buildMonster, draftFromMonster, sanitizeDraft, textAbility, type ForgeDraft } from "@/lib/forge";
 import { localize } from "@/lib/translate/view";
 
 /** Ключ монстра из конструктора: «custom:12». У монстров каталога такого префикса нет. */
@@ -31,9 +31,51 @@ export function getCustomMonster(key: string, worldId: number): Monster | undefi
   }
 }
 
-/** Статблок по ключу: свой монстр мира или монстр каталога (затем Open5e). */
+/** Ключ существа из Кузницы: «forge:34» (id записи ai_creations). Статблок собирается из текущего черновика, поэтому правки в Кузнице видны и в бою. */
+export const FORGE_PREFIX = "forge:";
+export const isForgeKey = (key: string | null | undefined): key is string => !!key && key.startsWith(FORGE_PREFIX);
+export const forgeKey = (id: number) => `${FORGE_PREFIX}${id}`;
+
+function forgeRowMonster(data: string): Monster | undefined {
+  try {
+    const e = JSON.parse(data) as { kind?: string; draft?: unknown };
+    return e.kind === "monster" && e.draft ? buildMonster(sanitizeDraft(e.draft)) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Существо Кузницы по ключу (или undefined — удалено или из другого мира). */
+export function getForgeMonster(key: string, worldId: number): Monster | undefined {
+  if (!isForgeKey(key)) return undefined;
+  const id = Number(key.slice(FORGE_PREFIX.length));
+  if (!Number.isInteger(id)) return undefined;
+  const row = getDb()
+    .select({ data: schema.aiCreations.data })
+    .from(schema.aiCreations)
+    .where(and(eq(schema.aiCreations.id, id), eq(schema.aiCreations.worldId, worldId), eq(schema.aiCreations.kind, "monster")))
+    .get();
+  return row ? forgeRowMonster(row.data) : undefined;
+}
+
+/** Все существа Кузницы мира, новые сверху. */
+export function listForgeMonsters(worldId: number): { key: string; starred: boolean; monster: Monster }[] {
+  return getDb()
+    .select()
+    .from(schema.aiCreations)
+    .where(and(eq(schema.aiCreations.worldId, worldId), eq(schema.aiCreations.kind, "monster")))
+    .orderBy(desc(schema.aiCreations.id))
+    .all()
+    .flatMap((r) => {
+      const monster = forgeRowMonster(r.data);
+      return monster ? [{ key: forgeKey(r.id), starred: r.starred, monster }] : [];
+    });
+}
+
+/** Статблок по ключу: свой монстр мира, существо Кузницы или монстр каталога (затем Open5e). */
 export async function resolveMonster(key: string, worldId: number | null | undefined): Promise<Monster | undefined> {
   if (isCustomKey(key)) return worldId ? getCustomMonster(key, worldId) : undefined;
+  if (isForgeKey(key)) return worldId ? getForgeMonster(key, worldId) : undefined;
   return ((await getMonsterRaw(key).catch(() => undefined)) as Monster | undefined) ?? ((await getMonster(key).catch(() => null)) ?? undefined);
 }
 

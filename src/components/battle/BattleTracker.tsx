@@ -29,7 +29,7 @@ import { StatBlock } from "@/components/StatBlock";
 
 export type PartyEntry = { id: number; name: string; sub: string; ac: number; hp: number; hpMax: number; initBonus: number; monsterKey: string; cr: number; type: string };
 
-type Hit = { key: string; name: string; type: string; typeLabel: string; cr: number; crLabel: string; hp: number; ac: number; dex: number; source: string };
+type Hit = { key: string; name: string; type: string; typeLabel: string; cr: number; crLabel: string; hp: number; ac: number; dex: number; source: string; starred?: boolean };
 
 const SIZES_KEY = "dnd-helper:battle-card-widths:v1";
 
@@ -107,7 +107,7 @@ function Row({
   onDuplicate: () => void;
 }) {
   const down = isDown(c);
-  const link = c.kind === "monster" ? `/monsters?open=${encodeURIComponent(c.refKey)}` : c.kind === "npc" ? `/npcs/${c.sheetId}` : `/characters/${c.sheetId}`;
+  const link = c.kind === "monster" ? monsterHref(c.refKey) : c.kind === "npc" ? `/npcs/${c.sheetId}` : `/characters/${c.sheetId}`;
   const icon = c.kind === "hero" ? "🧙" : c.kind === "npc" ? "🎭" : "👹";
   const startW = useRef(0);
   const ally = sideOf(c) === "ally";
@@ -234,6 +234,9 @@ function Row({
 
 // ---------- Описание монстра ----------
 
+/** Где открыть монстра отдельной страницей: существа Кузницы живут там, остальные — в каталоге. */
+const monsterHref = (key: string) => (key.startsWith("forge:") ? `/ai-forge?open=${key.slice(6)}` : `/monsters?open=${encodeURIComponent(key)}`);
+
 type Detail = { key: string; entry?: RawMonster; error?: boolean };
 
 function MonsterDetail({ monsterKey, onClose }: { monsterKey: string; onClose: () => void }) {
@@ -255,8 +258,8 @@ function MonsterDetail({ monsterKey, onClose }: { monsterKey: string; onClose: (
     <div className="card min-w-0 flex-1 basis-[28rem] p-3">
       <div className="mb-2 flex items-center gap-2">
         <h2 className="font-display text-lg text-accent">📖 Описание монстра</h2>
-        <Link href={`/monsters?open=${encodeURIComponent(monsterKey)}`} target="_blank" className="ml-auto text-xs text-muted hover:text-text">
-          открыть в каталоге ↗
+        <Link href={monsterHref(monsterKey)} target="_blank" className="ml-auto text-xs text-muted hover:text-text">
+          {monsterKey.startsWith("forge:") ? "открыть в Кузнице ↗" : "открыть в каталоге ↗"}
         </Link>
         <button type="button" className="text-muted hover:text-text" onClick={onClose} aria-label="Закрыть описание" title="Закрыть">
           ✕
@@ -294,9 +297,10 @@ function AddPanel({
   npcs: PartyEntry[];
   onAdd: (items: Omit<Combatant, "id">[]) => void;
 }) {
-  const [tab, setTab] = useState<"bestiary" | "heroes" | "npcs">("bestiary");
+  const [tab, setTab] = useState<"bestiary" | "forge" | "heroes" | "npcs">("bestiary");
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
+  const [forge, setForge] = useState<Hit[] | null>(null);
   const [count, setCount] = useState(1);
   const [asAlly, setAsAlly] = useState(false);
   const [type, setType] = useState("");
@@ -318,6 +322,25 @@ function AddPanel({
     };
   }, [q, type, crMin, crMax, tab]);
 
+  // Список Кузницы читаем при каждом открытии вкладки: существо могли только что создать.
+  useEffect(() => {
+    if (tab !== "forge") return;
+    const ctl = new AbortController();
+    fetch("/api/monsters/forge", { signal: ctl.signal })
+      .then((r) => r.json() as Promise<{ items: Hit[] }>)
+      .then((d) => setForge(d.items))
+      .catch(() => {
+        if (!ctl.signal.aborted) setForge((f) => f ?? []);
+      });
+    return () => ctl.abort();
+  }, [tab]);
+
+  const needle = q.trim().toLowerCase();
+  const shown =
+    tab === "forge"
+      ? (forge ?? []).filter((h) => (!needle || h.name.toLowerCase().includes(needle)) && (!type || h.type === type) && (crMin === "" || h.cr >= Number(crMin)) && (crMax === "" || h.cr <= Number(crMax)))
+      : hits;
+
   const base = { conditions: [] as string[], note: "", loot: null };
   const monsterFrom = (h: Hit): Omit<Combatant, "id"> => ({
     ...base, kind: "monster", name: h.name, refKey: h.key, sheetId: 0, init: null, dex: Math.floor((h.dex - 10) / 2), ac: h.ac, hp: h.hp, hpMax: h.hp, cr: h.cr, type: h.type, ...(asAlly ? { side: "ally" as const } : {}),
@@ -336,14 +359,15 @@ function AddPanel({
     <div className="card space-y-3 p-3">
       <div className="flex flex-wrap items-center gap-1">
         {tabBtn("bestiary", "👹 Бестиарий")}
+        {tabBtn("forge", "🔮 Кузница")}
         {tabBtn("heroes", `🧙 Герои мира (${heroes.length})`)}
         {tabBtn("npcs", `🎭 NPC (${npcs.length})`)}
       </div>
 
-      {tab === "bestiary" && (
+      {(tab === "bestiary" || tab === "forge") && (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="🔎 Найти монстра: goblin, wolf, mage…" className="input min-w-0 flex-1 py-1.5 text-sm" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder={tab === "forge" ? "🔎 Найти среди созданных в Кузнице" : "🔎 Найти монстра: goblin, wolf, mage…"} className="input min-w-0 flex-1 py-1.5 text-sm" />
             <label className="flex items-center gap-1.5 text-sm text-muted">
               Сколько:
               <input value={count} onChange={(e) => setCount(Math.min(20, Math.max(1, Math.floor(Number(e.target.value) || 1))))} inputMode="numeric" className="input w-14 py-1 text-center" />
@@ -397,18 +421,31 @@ function AddPanel({
             )}
           </div>
           <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border">
-            {hits.map((h) => (
+            {shown.map((h) => (
               <li key={h.key}>
                 <button type="button" onClick={() => onAdd(Array.from({ length: count }, () => monsterFrom(h)))} className="flex w-full items-center gap-3 px-3 py-1.5 text-left text-sm hover:bg-panel-2">
                   <span className="w-12 shrink-0 text-center font-mono text-xs text-muted">CR {h.crLabel}</span>
                   <span className="min-w-0 flex-1 truncate">
+                    {h.starred && <span className="text-accent">★ </span>}
                     {h.name} <span className="text-xs text-muted">· {h.typeLabel} · КД {h.ac} · хиты {h.hp}</span>
                   </span>
                   <span className="text-accent">＋{count > 1 ? ` ×${count}` : ""}</span>
                 </button>
               </li>
             ))}
-            {hits.length === 0 && <li className="p-3 text-center text-sm text-muted">Ничего не найдено</li>}
+            {shown.length === 0 && (
+              <li className="p-3 text-center text-sm text-muted">
+                {tab !== "forge" || forge?.length ? (
+                  "Ничего не найдено"
+                ) : forge === null ? (
+                  "Загружаю…"
+                ) : (
+                  <>
+                    В Кузнице этого мира пока нет существ. <Link href="/ai-forge" className="text-accent hover:underline">Создать</Link>
+                  </>
+                )}
+              </li>
+            )}
           </ul>
         </>
       )}
@@ -613,7 +650,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
         <div className="flex flex-wrap items-start gap-4">
           <div className="w-full max-w-[24rem] space-y-2">
             <button type="button" className="btn" onClick={() => setAddOpen(!showAdd)}>
-              {showAdd ? "▾" : "▸"} Добавить в бой (монстры, герои, NPC)
+              {showAdd ? "▾" : "▸"} Добавить в бой (монстры, Кузница, герои, NPC)
             </button>
             {showAdd && <AddPanel heroes={heroes} npcs={npcs} onAdd={add} />}
           </div>
@@ -624,7 +661,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
         {list.length === 0 ? (
           <div className="card p-8 text-center text-muted">
             <p className="font-display text-xl text-accent">Бой пуст</p>
-            <p className="mt-2 text-sm">Добавьте монстров из бестиария и героев выше или начните бой из страницы «Столкновения».</p>
+            <p className="mt-2 text-sm">Добавьте монстров из бестиария или Кузницы и героев выше или начните бой из страницы «Столкновения».</p>
           </div>
         ) : (
           <div className="space-y-5">

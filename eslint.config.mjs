@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Отдельное Android-приложение со своими настройками
+    "forge-app/**",
   ]),
 ]);
 

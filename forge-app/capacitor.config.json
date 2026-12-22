@@ -1,0 +1,10 @@
+{
+  "appId": "com.arthur.dndforge",
+  "appName": "Кузница D&D",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#16130f" },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "StatusBar": { "backgroundColor": "#16130f", "style": "DARK", "overlaysWebView": false }
+  }
+}

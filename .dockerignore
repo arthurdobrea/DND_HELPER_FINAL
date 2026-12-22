@@ -9,3 +9,4 @@ docker-compose.yml
 
 # Облачный деплой: его данные и копии не нужны в образе
 deploy
+forge-app

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { aiDelete, aiGenerate, aiGiveToHero, aiHistory, aiItemToShop, aiRefine, aiStar, aiUpdate, type AiResult } from "@/app/ai-forge-actions";
+import { aiDelete, aiGenerate, aiGiveToHero, aiHistory, aiItemToShop, aiRefine, aiStar, aiToBattle, aiUpdate, type AiResult } from "@/app/ai-forge-actions";
 import type { HeroPick } from "@/lib/heroes";
 import { createForgedNpc } from "@/app/forge-actions";
 import { stashCatch } from "@/app/fishing-actions";
@@ -58,6 +58,20 @@ export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { init
   const [saving, setSaving] = useState(false);
   const [heroId, setHeroId] = useState<number>(heroes[0]?.id ?? 0);
   const [giving, setGiving] = useState(false);
+  const [battleCount, setBattleCount] = useState(1);
+
+  function toBattle(c: AiCreation) {
+    setError(null);
+    start(async () => {
+      try {
+        const err = await aiToBattle(c.id, battleCount);
+        if (err) setError(err);
+      } catch (e) {
+        if (isRedirect(e)) throw e;
+        setError(e instanceof Error ? e.message : "Не удалось добавить в бой");
+      }
+    });
+  }
 
   async function giveToHero() {
     if (!current || !heroId) return;
@@ -477,6 +491,20 @@ export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { init
 
               {draft && (
                 <>
+                  <div className="flex gap-1">
+                    <button type="button" className="btn min-w-0 flex-1" disabled={pending || !!editing} onClick={() => toBattle(current)} title={editing ? "Сначала сохраните правку" : "Добавить в текущий бой и открыть трекер"}>
+                      ⚔️ В бой
+                    </button>
+                    <input
+                      value={battleCount}
+                      onChange={(e) => setBattleCount(Math.min(20, Math.max(1, Math.floor(Number(e.target.value) || 1))))}
+                      onFocus={(e) => e.target.select()}
+                      inputMode="numeric"
+                      className="input w-12 px-1 text-center"
+                      aria-label="Сколько существ добавить в бой"
+                      title="Сколько"
+                    />
+                  </div>
                   <button type="button" className="btn w-full" disabled={pending} onClick={() => createNpc(draft)}>
                     {pending ? "Создаю…" : "🎭 Создать NPC"}
                   </button>
