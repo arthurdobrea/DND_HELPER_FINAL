@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createEvent,
@@ -64,7 +65,6 @@ export function LocationWorkspace({ initialLocations, characters, initialSelecte
     <div className="mt-2 grid gap-4 lg:grid-cols-[20rem_1fr]">
       {/* Список локаций */}
       <aside className="space-y-2 lg:sticky lg:top-[calc(var(--header-h,49px)+1rem)] lg:self-start">
-        <h1 className="font-display text-2xl text-accent">🗺️ Локации</h1>
         <form
           className="flex gap-1"
           onSubmit={(e) => {
@@ -77,11 +77,11 @@ export function LocationWorkspace({ initialLocations, characters, initialSelecte
             ＋
           </button>
         </form>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="🔎 Поиск по локациям и событиям" className="input w-full py-1 text-sm" type="search" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по локациям и событиям" className="input w-full py-1 text-sm" type="search" />
         <div className="flex flex-wrap gap-1">
           {([{ key: "all", label: "Все", icon: "" }, ...LOCATION_STATUS] as const).map((s) => (
-            <button key={s.key} onClick={() => setFilter(s.key)} className={`rounded-md border px-2 py-0.5 text-xs ${filter === s.key ? "border-accent text-accent" : "border-border text-muted hover:text-text"}`}>
-              {s.icon} {s.label}
+            <button key={s.key} onClick={() => setFilter(s.key)} className={`chip ${filter === s.key ? "chip-on" : ""}`}>
+              <Ico e={s.icon} /> {s.label}
             </button>
           ))}
         </div>
@@ -93,10 +93,10 @@ export function LocationWorkspace({ initialLocations, characters, initialSelecte
               <li key={l.id}>
                 <button
                   onClick={() => select(l.id)}
-                  className={`w-full rounded-lg border px-3 py-2 text-left ${l.id === selectedId ? "border-accent bg-panel-2" : "border-border bg-panel hover:border-accent"}`}
+                  className={`w-full rounded-xl px-3 py-2.5 text-left ${l.id === selectedId ? "bg-panel-2" : "bg-panel hover:bg-panel-2/70"}`}
                 >
                   <div className="flex items-center gap-2">
-                    <span title={m.label}>{m.icon}</span>
+                    <span title={m.label}><Ico e={m.icon} /></span>
                     <span className="min-w-0 flex-1 truncate font-medium">{l.name}</span>
                     {planned > 0 && (
                       <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs text-accent" title="Событий впереди">
@@ -122,7 +122,7 @@ export function LocationWorkspace({ initialLocations, characters, initialSelecte
           <LocationView key={selected.id} location={selected} characters={characters} onPatch={(p) => patchLocation(selected.id, p)} onDelete={() => removeLocation(selected)} />
         ) : (
           <div className="card p-6 text-center text-muted">
-            <p className="font-display text-xl text-accent">Выберите или создайте локацию</p>
+            <p className="font-display text-xl">Выберите или создайте локацию</p>
             <p className="mt-2 text-sm">Например, «Озеро Белых Теней»: опишите место, добавьте тех, кто там живёт, и записывайте события по мере сессии.</p>
           </div>
         )}
@@ -167,10 +167,10 @@ function LocationView({ location, characters, onPatch, onDelete }: { location: L
             maxLength={LOCATION_LIMITS.name}
             onChange={(e) => onPatch({ name: e.target.value })}
             onBlur={() => void updateLocation(location.id, { name: location.name })}
-            className="input min-w-0 flex-1 font-display text-2xl text-accent"
+            className="input min-w-0 flex-1 font-display text-2xl"
           />
           <button className="btn btn-danger" onClick={onDelete} title="Удалить локацию">
-            🗑
+            <Ico e="🗑" />
           </button>
         </div>
         <div className="flex flex-wrap gap-1">
@@ -184,7 +184,7 @@ function LocationView({ location, characters, onPatch, onDelete }: { location: L
               className="rounded-md border px-2.5 py-1 text-sm"
               style={location.status === s.key ? { borderColor: s.color, color: s.color, backgroundColor: `${s.color}1f` } : undefined}
             >
-              {s.icon} {s.label}
+              <Ico e={s.icon} /> {s.label}
             </button>
           ))}
         </div>
@@ -198,7 +198,7 @@ function LocationView({ location, characters, onPatch, onDelete }: { location: L
           className="input w-full resize-y text-sm"
         />
         <div>
-          <div className="mb-1 text-xs uppercase tracking-wide text-muted">Кто здесь</div>
+          <div className="mb-1 text-xs text-muted">Кто здесь</div>
           <CharacterPicker
             options={characters}
             selectedIds={location.characterIds}
@@ -212,7 +212,7 @@ function LocationView({ location, characters, onPatch, onDelete }: { location: L
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-display text-xl text-accent">События</h2>
+          <h2 className="font-display text-xl">События</h2>
           <span className="text-sm text-muted">
             {done} из {location.events.length} произошло
           </span>
@@ -288,7 +288,7 @@ function EventCard({ ev, characters, onPatch, onDelete }: { ev: EventDto; charac
           {open ? "▴" : "▾"}
         </button>
         <button className="btn btn-danger" onClick={onDelete} title="Удалить событие">
-          🗑
+          <Ico e="🗑" />
         </button>
       </div>
       {open ? (

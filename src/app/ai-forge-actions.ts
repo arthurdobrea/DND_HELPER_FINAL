@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { and, desc, eq, notInArray } from "drizzle-orm";
 import { AiError, generateJson, generateText, geminiEnabled } from "@/lib/ai/gemini";
 import type { TierId } from "@/lib/fishing";
@@ -24,9 +23,9 @@ import { findPc } from "@/lib/sync";
 import { addGift, customGift, giftFromItem } from "@/lib/gifts";
 import { addCreatureGift } from "@/lib/creature-gifts";
 import { draftToCreature } from "@/lib/forge-creature";
-import { notifyBattle, notifyHero } from "@/lib/live";
-import { FORGE_PREFIX, forgeKey, getForgeMonster } from "@/lib/custom-monsters";
-import { d20, emptyBattle, mod, numberedName, sanitizeBattle, uid, type Battle } from "@/lib/battle";
+import { notifyHero } from "@/lib/live";
+import { FORGE_PREFIX } from "@/lib/custom-monsters";
+import { readBattle } from "@/lib/battle-store";
 
 /** Сколько обычных (не ⭐) записей истории хранить в мире. */
 const HISTORY_LIMIT = 60;
@@ -67,16 +66,6 @@ function toCreation(r: Row): AiCreation | null {
   }
 }
 
-/** Текущий бой мира (битое состояние — пустой бой). */
-function loadBattle(worldId: number): Battle {
-  const row = getDb().select().from(schema.battles).where(eq(schema.battles.worldId, worldId)).get();
-  try {
-    return row ? sanitizeBattle(JSON.parse(row.state)) : emptyBattle();
-  } catch {
-    return emptyBattle();
-  }
-}
-
 function store(worldId: number, kind: AiKind, prompt: string, raws: unknown[]): AiCreation[] {
   const db = getDb();
   const out: AiCreation[] = [];
@@ -103,7 +92,7 @@ function store(worldId: number, kind: AiKind, prompt: string, raws: unknown[]): 
     .map((r) => r.id);
   if (keep.length >= HISTORY_LIMIT) {
     // Существа, которые сейчас в бою, не чистим: иначе посреди боя пропадёт их статблок
-    for (const c of loadBattle(worldId).combatants) if (c.refKey.startsWith(FORGE_PREFIX)) keep.push(Number(c.refKey.slice(FORGE_PREFIX.length)));
+    for (const c of readBattle(worldId).combatants) if (c.refKey.startsWith(FORGE_PREFIX)) keep.push(Number(c.refKey.slice(FORGE_PREFIX.length)));
     db.delete(schema.aiCreations)
       .where(and(eq(schema.aiCreations.worldId, worldId), eq(schema.aiCreations.starred, false), notInArray(schema.aiCreations.id, keep)))
       .run();
@@ -263,46 +252,6 @@ export async function aiItemToShop(id: number): Promise<{ ok: boolean; error?: s
     .run();
   revalidatePath("/shop");
   return { ok: true };
-}
-
-/** Существо Кузницы — в текущий бой (добавляется к уже идущему), затем открывает трекер. Ошибка — текст. */
-export async function aiToBattle(id: number, count: number): Promise<string> {
-  const world = await requireWorld();
-  const key = forgeKey(Number(id));
-  const m = getForgeMonster(key, world.id);
-  if (!m) return "Существо не найдено";
-  const n = Math.min(20, Math.max(1, Math.floor(Number(count) || 1)));
-  const state = loadBattle(world.id);
-  if (state.combatants.length + n > 60) return "В бою уже слишком много участников (не больше 60)";
-  const dex = mod(m.dexterity);
-  for (let i = 0; i < n; i++) {
-    state.combatants.push({
-      id: uid(),
-      kind: "monster",
-      name: numberedName(m.name, state.combatants, n > 1),
-      refKey: key,
-      sheetId: 0,
-      // В идущем бою новое существо сразу получает инициативу
-      init: state.started ? d20() + dex : null,
-      dex,
-      ac: m.armor_class,
-      hp: m.hit_points,
-      hpMax: Math.max(1, m.hit_points),
-      conditions: [],
-      note: "",
-      cr: m.cr,
-      type: m.type,
-      loot: null,
-    });
-  }
-  const now = new Date();
-  getDb()
-    .insert(schema.battles)
-    .values({ worldId: world.id, state: JSON.stringify(state), updatedAt: now })
-    .onConflictDoUpdate({ target: schema.battles.worldId, set: { state: JSON.stringify(state), updatedAt: now } })
-    .run();
-  notifyBattle();
-  redirect("/battle");
 }
 
 // ---------- Для рыбалки ----------

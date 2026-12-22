@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useEffect, useState, useTransition } from "react";
 import { rollShop, unlockShop, type RollShopResult } from "@/app/actions";
 import { ITEM_CATEGORIES, RARITIES, RARITY_COLORS, label } from "@/lib/catalog/labels";
@@ -89,11 +90,11 @@ export function LootRoller({ categories, lockedCount }: { categories: { value: s
   return (
     <div className="space-y-3">
       <div>
-        <p className="mb-1.5 text-xs uppercase tracking-wide text-muted">Быстрый старт</p>
+        <p className="mb-1.5 text-xs text-muted">Быстрый старт</p>
         <div className="flex flex-wrap gap-1.5">
           {LOOT_PRESETS.map((p) => (
             <button key={p.key} type="button" className="btn px-2 py-1 text-xs" onClick={() => setRows(p.rows.map(withId))}>
-              {p.icon} {p.label}
+              <Ico e={p.icon} /> {p.label}
             </button>
           ))}
         </div>
@@ -151,7 +152,7 @@ export function LootRoller({ categories, lockedCount }: { categories: { value: s
                 );
               })}
             </div>
-            {r.rarities.length === 0 && <p className="mt-1 text-[11px] text-muted">Редкость не выбрана — подойдёт любая</p>}
+            {r.rarities.length === 0 && <p className="mt-1 text-xs text-muted">Редкость не выбрана — подойдёт любая</p>}
           </div>
         ))}
         <button
@@ -199,14 +200,14 @@ export function LootRoller({ categories, lockedCount }: { categories: { value: s
           lockedCount > 0 ? (
             <p className="flex items-center gap-2">
               <span>
-                🔒 Закреплено: <b className="text-accent">{lockedCount}</b>. При броске они останутся и засчитаются в подходящие строки, остальные вещи заменятся новыми.
+                <Ico e="🔒" /> Закреплено: <b className="text-accent">{lockedCount}</b>. При броске они останутся и засчитаются в подходящие строки, остальные вещи заменятся новыми.
               </span>
               <button type="button" className="btn shrink-0 px-2 py-1 text-xs" onClick={() => start(() => unlockShop())}>
                 Снять все
               </button>
             </p>
           ) : (
-            <p>💡 Нажмите на замок 🔓 у вещей на полке — при следующем броске они останутся, а остальные заменятся новыми.</p>
+            <p><Ico e="💡" /> Нажмите на замок <Ico e="🔓" /> у вещей на полке — при следующем броске они останутся, а остальные заменятся новыми.</p>
           )
         ) : (
           <p>Режим «добавить к имеющимся»: все текущие вещи остаются, замки не нужны.</p>
@@ -214,7 +215,7 @@ export function LootRoller({ categories, lockedCount }: { categories: { value: s
       </div>
 
       <button type="button" className="btn btn-primary w-full py-2.5 text-base" disabled={pending || total === 0} onClick={roll}>
-        {pending ? "Бросаю кости…" : `🎲 Бросить! (${total} вещей${replace && lockedCount > 0 ? `, из них закреплено ${lockedCount}` : ""})`}
+        {pending ? "Бросаю кости…" : <><Ico e="🎲" /> {`Бросить! (${total} вещей${replace && lockedCount > 0 ? `, из них закреплено ${lockedCount}` : ""})`}</>}
       </button>
 
       {error && <p className="text-sm text-red-400">{error}</p>}

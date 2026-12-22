@@ -1,5 +1,7 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
+import { Crest } from "@/components/Crest";
 import { useState, useTransition } from "react";
 import { deleteStoryNote, saveStoryReaction, setStoryFlag } from "@/app/actions";
 import type { StoryKind } from "@/lib/db/schema";
@@ -70,16 +72,17 @@ export function StoryCard({
 
   return (
     <article
-      className={`rounded-xl border border-border bg-panel p-3 transition ${note.told ? "opacity-75" : ""}`}
-      style={{ borderLeft: `4px solid ${meta.color}` }}
+      className={`card p-4 ${note.told ? "opacity-70" : ""}`}
     >
-      <header className="flex flex-wrap items-start gap-2">
-        <span className="rounded px-1.5 py-0.5 text-xs font-medium" style={{ backgroundColor: `${meta.color}26`, color: meta.color }}>
-          {meta.icon} {meta.label}
-        </span>
-        {note.subject && <span className="tag">{note.subject}</span>}
-        {showHero && <span className="tag">{note.heroName ?? "Вся партия"}</span>}
-        <h3 className="min-w-0 basis-full font-display text-lg leading-tight sm:basis-auto sm:flex-1">{note.title}</h3>
+      <header className="flex items-start gap-3">
+        <Crest id={note.characterId ?? 0} kind={note.characterId ? "pc" : "party"} role={heroes.find((h) => h.id === note.characterId)?.role ?? ""} size={42} />
+        <div className="min-w-0 flex-1 leading-tight">
+          <h3 className="font-display text-xl">{note.title}</h3>
+          <p className="text-sm text-muted">
+            <span style={{ color: meta.color }}>{meta.label}</span>
+            {[note.subject, showHero ? (note.heroName ?? "вся партия") : ""].filter(Boolean).map((x) => ` · ${x}`)}
+          </p>
+        </div>
         <button
           type="button"
           disabled={pending}
@@ -87,12 +90,12 @@ export function StoryCard({
           title={note.pinned ? "Открепить" : "Закрепить наверху списка"}
           className={`text-base ${note.pinned ? "" : "opacity-30 hover:opacity-100"}`}
         >
-          📌
+          <Ico e="📌" />
         </button>
       </header>
 
       {note.body && (
-        <blockquote className="mt-2 whitespace-pre-wrap border-l-2 pl-3 text-[15px] leading-relaxed" style={{ borderColor: `${meta.color}99` }}>
+        <blockquote className="mt-3 text-lg leading-snug whitespace-pre-wrap">
           {note.body}
         </blockquote>
       )}
@@ -101,13 +104,13 @@ export function StoryCard({
         <div className="mt-2 space-y-1.5 text-sm">
           {note.trigger && (
             <p>
-              <span className="text-muted">⏱ Когда:</span> {note.trigger}
+              <span className="text-muted"><Ico e="⏱" /> Когда:</span> {note.trigger}
             </p>
           )}
           {note.boon && (
-            <div className="rounded-md bg-emerald-500/10 p-2">
+            <div className="rounded-xl bg-white/5 p-3">
               <p className="whitespace-pre-wrap">
-                <span className="font-medium text-emerald-300">✨ Баф / награда:</span> {note.boon}
+                <span className="font-medium text-accent"><Ico e="✨" /> Баф / награда:</span> {note.boon}
               </p>
               <label className="mt-1 flex cursor-pointer items-center gap-2 text-xs text-muted">
                 <input
@@ -139,13 +142,13 @@ export function StoryCard({
       )}
 
       <footer className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" disabled={pending} onClick={() => flag("told", !note.told)} className={`btn px-3 py-1.5 text-sm ${note.told ? "" : "btn-primary"}`}>
+        <button type="button" disabled={pending} onClick={() => flag("told", !note.told)} className={`btn ${note.told ? "btn-ghost" : "btn-primary"}`}>
           {note.told ? `✓ Рассказано${note.toldAt ? ` · ${note.toldAt}` : ""} — вернуть` : "✓ Рассказал"}
         </button>
         {note.body && (
           <button
             type="button"
-            className="btn px-2.5 py-1.5 text-sm"
+            className="btn btn-ghost"
             title="Скопировать текст"
             onClick={() =>
               navigator.clipboard?.writeText(note.body).then(() => {
@@ -159,7 +162,7 @@ export function StoryCard({
         )}
         <button
           type="button"
-          className="btn px-2.5 py-1.5 text-sm"
+          className="btn btn-ghost"
           onClick={() => setEditing("ai")}
           title={
             aiEnabled
@@ -169,20 +172,20 @@ export function StoryCard({
               : "Нужен ключ Gemini в файле .env"
           }
         >
-          🪄 Дополнить ИИ
+          <Ico e="🪄" /> Дополнить ИИ
         </button>
         <span className="flex-1" />
-        <button type="button" className="btn px-2.5 py-1.5 text-sm" onClick={() => setEditing("edit")} title="Править">
-          ✏️
+        <button type="button" className="btn btn-ghost" onClick={() => setEditing("edit")} title="Править">
+          <Ico e="✏️" />
         </button>
         <button
           type="button"
-          className="btn btn-danger px-2.5 py-1.5 text-sm"
+          className="btn btn-ghost btn-danger"
           disabled={pending}
           title="Удалить"
           onClick={() => confirm(`Удалить заметку «${note.title}»?`) && start(() => deleteStoryNote(note.id))}
         >
-          🗑
+          <Ico e="🗑" />
         </button>
       </footer>
     </article>

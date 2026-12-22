@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useTransition } from "react";
 import { deleteWorld, renameWorld } from "@/app/actions";
 
@@ -18,7 +19,7 @@ export function WorldActions({ id, name, description }: { id: number; name: stri
           start(() => renameWorld(id, n, d));
         }}
       >
-        ✏️
+        <Ico e="✏️" />
       </button>
       <button
         className="btn btn-danger"
@@ -28,7 +29,7 @@ export function WorldActions({ id, name, description }: { id: number; name: stri
           confirm(`Удалить мир «${name}» со всеми его закладками? PDF-книги останутся.`) && start(() => deleteWorld(id))
         }
       >
-        🗑
+        <Ico e="🗑" />
       </button>
     </div>
   );

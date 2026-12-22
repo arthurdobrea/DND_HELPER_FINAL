@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { useState } from "react";
 import { characterHref, type CharacterOption } from "@/lib/locations";
@@ -31,7 +32,7 @@ export function CharacterPicker({
       {selected.map((c) => (
         <span key={c.id} className="flex items-center overflow-hidden rounded-full border border-border bg-panel-2 text-sm">
           <Link href={characterHref(c)} className="px-2.5 py-0.5 hover:text-accent" title={c.sub || (c.kind === "npc" ? "NPC" : "Герой")}>
-            {c.kind === "npc" ? "🎭" : "🧙"} {c.name}
+            {c.kind === "npc" ? <Ico e="🎭" /> : <Ico e="🧙" />} {c.name}
           </Link>
           <button className="px-1.5 py-0.5 text-muted hover:bg-red-500/20 hover:text-red-400" onClick={() => onToggle(c.id, false)} title="Убрать">
             ✕
@@ -53,7 +54,7 @@ export function CharacterPicker({
                 if (list.length === 0) return null;
                 return (
                   <li key={kind}>
-                    <div className="px-1 pt-1 text-[11px] uppercase tracking-wide text-muted">{kind === "pc" ? "Герои" : "NPC"}</div>
+                    <div className="px-1 pt-1 text-xs text-muted">{kind === "pc" ? "Герои" : "NPC"}</div>
                     {list.map((o) => {
                       const on = selectedIds.includes(o.id);
                       return (

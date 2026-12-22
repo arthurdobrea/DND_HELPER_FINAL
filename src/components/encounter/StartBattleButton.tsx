@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useTransition } from "react";
 import { startBattleFromMonsters } from "@/app/actions";
 
@@ -14,7 +15,7 @@ export function StartBattleButton({ picks }: { picks: { key: string; count: numb
       title="Открыть трекер боя с этими врагами и героями партии (текущий бой в трекере будет заменён)"
       onClick={() => confirm("Начать бой с этим столкновением? Текущий бой в трекере будет заменён.") && start(() => startBattleFromMonsters(picks))}
     >
-      {pending ? "Готовлю бой…" : "🛡️ В трекер боя"}
+      {pending ? "Готовлю бой…" : <><Ico n="sword" /> Начать бой</>}
     </button>
   );
 }

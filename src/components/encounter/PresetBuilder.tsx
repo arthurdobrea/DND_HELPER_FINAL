@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { savePreset } from "@/app/actions";
@@ -65,10 +66,10 @@ export function PresetBuilder({ id, initialName, initial }: { id?: number; initi
   return (
     <div className="space-y-4">
       <div className="card space-y-3 p-4">
-        <h2 className="font-display text-2xl text-accent">{id ? "✏️ Правка пресета" : "＋ Новый пресет"}</h2>
+        <h2 className="font-display text-2xl">{id ? <><Ico e="✏️" /> {"Правка пресета"}</> : "＋ Новый пресет"}</h2>
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Название, например «Засада в лесу»" className="input w-full" autoFocus={!id} />
 
-        <h3 className="text-xs uppercase tracking-wide text-muted">Состав · {total} монстров · опыт без множителя {xp}</h3>
+        <h3 className="text-xs text-muted">Состав · {total} монстров · опыт без множителя {xp}</h3>
         {items.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted">Пока пусто — найдите монстров ниже и нажмите на них.</p>
         ) : (
@@ -79,7 +80,7 @@ export function PresetBuilder({ id, initialName, initial }: { id?: number; initi
                   <button type="button" className="btn h-7 w-7 !p-0" onClick={() => setCount(x.key, x.count - 1)} aria-label="Меньше">
                     −
                   </button>
-                  <span className="w-8 text-center font-display text-xl text-accent">{x.count}</span>
+                  <span className="w-8 text-center font-display text-xl">{x.count}</span>
                   <button type="button" className="btn h-7 w-7 !p-0" onClick={() => setCount(x.key, x.count + 1)} aria-label="Больше">
                     +
                   </button>
@@ -101,7 +102,7 @@ export function PresetBuilder({ id, initialName, initial }: { id?: number; initi
         {error && <p className="text-sm text-red-400">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-primary" disabled={pending || !name.trim() || items.length === 0} onClick={save}>
-            {pending ? "Сохраняю…" : "💾 Сохранить пресет"}
+            {pending ? "Сохраняю…" : <><Ico e="💾" /> {"Сохранить пресет"}</>}
           </button>
           <button type="button" className="btn" onClick={() => router.push(id ? `/encounters?preset=${id}` : "/encounters")}>
             Отмена
@@ -110,8 +111,8 @@ export function PresetBuilder({ id, initialName, initial }: { id?: number; initi
       </div>
 
       <div className="card space-y-2 p-4">
-        <h3 className="text-xs uppercase tracking-wide text-muted">Бестиарий — нажмите, чтобы добавить</h3>
-        <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="🔎 Поиск: bandit, wolf, skeleton…" className="input w-full py-1.5 text-sm" />
+        <h3 className="text-xs text-muted">Бестиарий — нажмите, чтобы добавить</h3>
+        <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Поиск: bandit, wolf, skeleton…" className="input w-full py-1.5 text-sm" />
         <ul className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-lg border border-border">
           {hits.map((h) => {
             const inList = items.find((x) => x.key === h.key);

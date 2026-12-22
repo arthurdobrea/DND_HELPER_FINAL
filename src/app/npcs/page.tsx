@@ -1,3 +1,6 @@
+import { HpBar, PageHead } from "@/components/PageHead";
+import { Crest } from "@/components/Crest";
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -23,53 +26,39 @@ export default async function NpcsPage() {
     .map((r) => ({ id: r.id, s: normalizeSheet(JSON.parse(r.data)) }));
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto font-display text-2xl text-accent">🎭 NPC мира «{world.name}»</h1>
-        <Link href="/npcs/builder" className="btn btn-primary" title="Собрать существо из блоков: перетаскивайте способности и заклинания, заменяйте одним кликом">
-          🧩 Сборщик
-        </Link>
-        <Link href="/npcs/new" className="btn" title="Быстро: один монстр бестиария + имя и предыстория">
-          ＋ NPC из бестиария
-        </Link>
-      </div>
+    <div className="mx-auto w-full max-w-[94rem] p-4 sm:p-6">
+      <PageHead title="NPC" sub="Каждый с листом, мотивацией и заметками. В бой их добавляют в трекере.">
+        <Link href="/npcs/builder" className="btn btn-primary" title="Собрать существо из блоков: перетаскивайте способности и заклинания, заменяйте и правьте"><Ico n="block" /> Собрать из блоков</Link>
+        <Link href="/npcs/new" className="btn" title="Быстро: один монстр бестиария + имя и предыстория"><Ico n="claw" /> Из бестиария</Link>
+      </PageHead>
 
       {rows.length === 0 && (
         <div className="card mt-4 p-6 text-center text-muted">
-          <p className="font-display text-xl text-accent">Пока нет NPC</p>
+          <p className="font-display text-xl">Пока нет NPC</p>
           <p className="mt-2 text-sm">Задайте имя, предысторию и мотивацию, выберите существо из бестиария — лист соберётся сам.</p>
         </div>
       )}
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {rows.map(({ id, s }) => {
-          const hpPct = s.hpMax > 0 ? Math.max(0, Math.min(100, (s.hpCurrent / s.hpMax) * 100)) : 0;
-          return (
-            <Link key={id} href={`/npcs/${id}`} className="card block p-3 transition hover:border-accent">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-display text-xl text-accent">{s.name || "Без имени"}</span>
-                <span className="tag shrink-0">{s.className.split("·").pop()?.trim()}</span>
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
+        {rows.map(({ id, s }) => (
+          <Link key={id} href={`/npcs/${id}`} className="card flex flex-col gap-3 p-4 hover:bg-panel-2">
+            <div className="flex items-center gap-3.5">
+              <Crest id={id} kind="npc" role={`${s.race} ${s.className}`} size={52} />
+              <div className="min-w-0 leading-tight">
+                <h2 className="truncate font-display text-2xl">{s.name || "Без имени"}</h2>
+                <p className="truncate text-muted">{[s.className, s.race].filter(Boolean).join(" · ") || "—"}</p>
               </div>
-              <div className="truncate text-sm text-muted">{[s.race, s.alignment].filter(Boolean).join(" · ") || "—"}</div>
-              {s.motivation && (
-                <p className="mt-2 text-sm">
-                  <span className="text-muted">Мотивация:</span> {clip(s.motivation, 110)}
-                </p>
-              )}
-              <div className="mt-3 flex items-center gap-3 text-xs text-muted">
-                <span>
-                  КД <b className="text-text">{s.ac}</b>
-                </span>
-                <div className="h-1.5 flex-1 overflow-hidden rounded bg-panel-2">
-                  <div className="h-full bg-red-500/80" style={{ width: `${hpPct}%` }} />
-                </div>
-                <span>
-                  <b className="text-text">{s.hpCurrent}</b> / {s.hpMax}
-                </span>
+            </div>
+            {s.motivation && <p className="text-lg leading-snug">{clip(s.motivation, 130)}</p>}
+            <div className="mt-auto">
+              <div className="flex text-sm">
+                <span>КД <b>{s.ac}</b></span>
+                <b className="ml-auto">{s.hpCurrent} / {s.hpMax}</b>
               </div>
-            </Link>
-          );
-        })}
+              <HpBar hp={s.hpCurrent} max={s.hpMax} className="mt-1.5" />
+            </div>
+          </Link>
+        ))}
       </div>
     </div>
   );

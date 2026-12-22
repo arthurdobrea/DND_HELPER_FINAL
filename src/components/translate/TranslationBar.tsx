@@ -1,3 +1,4 @@
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { AutoTranslate } from "./AutoTranslate";
 import type { Lang } from "@/lib/translate/view";
@@ -20,11 +21,11 @@ export function TranslationBar({
   enabled: boolean;
 }) {
   const pill = (active: boolean) =>
-    `rounded px-2 py-0.5 text-xs ${active ? "bg-accent text-bg" : "bg-panel-2 text-muted hover:text-text"}`;
+    `rounded px-2 py-0.5 text-xs ${active ? "bg-accent text-on-accent" : "bg-panel-2 text-muted hover:text-text"}`;
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-end gap-1">
-        <span className="mr-1 text-xs text-muted">🌐 Язык описания</span>
+        <span className="mr-1 text-xs text-muted"><Ico e="🌐" /> Язык описания</span>
         <Link href={hrefRu} scroll={false} className={pill(lang === "ru")}>
           RU
         </Link>

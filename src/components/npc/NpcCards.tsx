@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useState } from "react";
 import { rollDice, type AbilityCard, type CardSection } from "@/lib/npc-actions";
 
@@ -26,7 +27,7 @@ function Card({ card }: { card: AbilityCard }) {
     const d = 1 + Math.floor(Math.random() * 20);
     const total = d + bonus;
     setRoll({
-      text: `🎲 Атака: d20 (${d}) ${bonus >= 0 ? "+" : "−"} ${Math.abs(bonus)} = ${total}${d === 20 ? " — КРИТ!" : d === 1 ? " — промах" : ""}`,
+      text: `Атака: d20 (${d}) ${bonus >= 0 ? "+" : "−"} ${Math.abs(bonus)} = ${total}${d === 20 ? " — КРИТ!" : d === 1 ? " — промах" : ""}`,
       tone: d === 20 ? "crit" : d === 1 ? "fumble" : "normal",
     });
   }
@@ -34,19 +35,18 @@ function Card({ card }: { card: AbilityCard }) {
     const r = rollDice(crit ? critExpr(dice) : dice);
     if (!r) return;
     setRoll({
-      text: `🎲 Урон${crit ? " (крит)" : ""} ${crit ? critExpr(dice) : dice}: [${r.rolls.join(", ")}]${r.mod ? ` ${r.mod > 0 ? "+" : "−"} ${Math.abs(r.mod)}` : ""} = ${r.total}`,
+      text: `Урон${crit ? " (крит)" : ""} ${crit ? critExpr(dice) : dice}: [${r.rolls.join(", ")}]${r.mod ? ` ${r.mod > 0 ? "+" : "−"} ${Math.abs(r.mod)}` : ""} = ${r.total}`,
       tone: crit ? "crit" : "normal",
     });
   }
 
   return (
     <article
-      className={`rounded-2xl border border-border bg-panel p-3 shadow-md ${card.multiattack ? "ring-1 ring-accent/50" : ""}`}
-      style={{ borderLeft: `4px solid ${meta.color}` }}
+      className={`card p-4 ${card.multiattack ? "ring-1 ring-accent/50" : ""}`}
     >
       <header className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <h3 className="min-w-0 flex-1 font-display text-lg leading-tight">{card.name}</h3>
-        <span className="rounded px-1.5 py-0.5 text-[11px] font-medium" style={{ backgroundColor: `${meta.color}26`, color: meta.color }}>
+        <span className="rounded px-1.5 py-0.5 text-xs font-medium" style={{ backgroundColor: `${meta.color}26`, color: meta.color }}>
           {card.multiattack ? "Мультиатака" : meta.title}
         </span>
       </header>
@@ -59,11 +59,11 @@ function Card({ card }: { card: AbilityCard }) {
               <button
                 type="button"
                 onClick={() => rollAttack(card.attack!.bonus)}
-                className="rounded-md border border-border bg-bg/60 px-2 py-0.5 font-mono text-xs hover:border-accent"
+                className="rounded-md border border-border bg-bg/60 px-2 py-0.5 text-xs hover:border-accent"
                 title="Бросить атаку: d20 + бонус"
               >
                 {card.attack.bonus >= 0 ? "+" : "−"}
-                {Math.abs(card.attack.bonus)} к попаданию 🎲
+                {Math.abs(card.attack.bonus)} к попаданию <Ico e="🎲" />
               </button>
               {card.attack.range && <span className="text-xs text-muted">{card.attack.range}</span>}
             </div>
@@ -76,9 +76,9 @@ function Card({ card }: { card: AbilityCard }) {
                   <button type="button" onClick={() => rollDamage(d.dice, false)} className="px-2 py-0.5 hover:bg-red-500/20" title="Бросить урон">
                     {d.dice}
                     {d.type ? ` ${d.type}` : ""}
-                    {d.avg ? ` (≈${d.avg})` : ""} 🎲
+                    {d.avg ? ` (≈${d.avg})` : ""} <Ico e="🎲" />
                   </button>
-                  <button type="button" onClick={() => rollDamage(d.dice, true)} className="border-l border-red-400/40 px-1.5 py-0.5 text-[10px] text-red-300 hover:bg-red-500/20" title="Критическое попадание: кубы урона удваиваются">
+                  <button type="button" onClick={() => rollDamage(d.dice, true)} className="border-l border-red-400/40 px-1.5 py-0.5 text-xs text-red-300 hover:bg-red-500/20" title="Критическое попадание: кубы урона удваиваются">
                     крит
                   </button>
                 </span>
@@ -116,7 +116,7 @@ export function NpcCards({ title, cards, className = "" }: { title: string; card
   if (cards.length === 0) return null;
   return (
     <aside className={className}>
-      <h2 className="mb-2 px-1 font-display text-lg text-accent">
+      <h2 className="mb-2 px-1 font-display text-lg">
         {title} <span className="text-sm text-muted">· {cards.length}</span>
       </h2>
       <div className="flex flex-col gap-3">

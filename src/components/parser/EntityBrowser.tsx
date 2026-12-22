@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -79,7 +80,7 @@ export function CharacterSheet({ e, bookId }: { e: EntityDto<ParsedCharacter>; b
     <article className="rounded-md bg-[var(--sb-bg)] p-5 text-[15px] leading-snug text-[var(--sb-text)] shadow-xl">
       <h2 className="font-display text-3xl font-bold text-[var(--sb-rule)]">{c.name}</h2>
       {sub && <p className="italic">{sub}</p>}
-      {c.location && <p className="text-sm opacity-80">📍 {c.location}</p>}
+      {c.location && <p className="text-sm opacity-80"><Ico e="📍" /> {c.location}</p>}
       <Rule />
       {s ? (
         <>
@@ -213,8 +214,8 @@ export function EntityBrowser({ bookId, characters, items }: Props) {
     <div className="mt-4 grid min-h-0 gap-4 lg:grid-cols-[22rem_1fr]">
       <aside className="card flex max-h-[75vh] flex-col overflow-hidden">
         <div className="flex gap-1 border-b border-border p-2">
-          {tabBtn("character", "🧙 Персонажи", characters.length)}
-          {tabBtn("item", "🗡️ Предметы", items.length)}
+          {tabBtn("character", "Персонажи", characters.length)}
+          {tabBtn("item", "Предметы", items.length)}
         </div>
         <div className="space-y-2 border-b border-border p-2">
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по имени и тексту…" className="input w-full py-1.5 text-sm" />
@@ -239,7 +240,7 @@ export function EntityBrowser({ bookId, characters, items }: Props) {
           <span className="text-muted">Выбрано: {checkedShown.length}</span>
           {checkedShown.length > 0 && (
             <button className="btn btn-danger ml-auto px-2 py-1 text-xs" disabled={pending} onClick={removeChecked}>
-              🗑 Удалить ({checkedShown.length})
+              <Ico e="🗑" /> Удалить ({checkedShown.length})
             </button>
           )}
         </div>
@@ -266,7 +267,7 @@ export function EntityBrowser({ bookId, characters, items }: Props) {
                 >
                   <div className="flex items-center gap-1.5">
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{e.name}</span>
-                    {isChar && d.stats && <span title="Есть блок характеристик">⚔️</span>}
+                    {isChar && d.stats && <span title="Есть блок характеристик"><Ico e="⚔️" /></span>}
                     {e.pages[0] && <span className="tag shrink-0">стр. {e.pages[0]}</span>}
                   </div>
                   {sub && <div className="truncate text-xs text-muted">{sub}</div>}
@@ -293,7 +294,7 @@ export function EntityBrowser({ bookId, characters, items }: Props) {
                   });
                 }}
               >
-                🗑 Убрать
+                <Ico e="🗑" /> Убрать
               </button>
             </div>
             {tab === "character" ? <CharacterSheet e={current as EntityDto<ParsedCharacter>} bookId={bookId} /> : <ItemSheet e={current as EntityDto<ParsedItem>} bookId={bookId} />}

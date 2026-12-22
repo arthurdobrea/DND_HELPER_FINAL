@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico, icoText } from "@/components/Ico";
 import { useEffect, useState, useTransition } from "react";
 import { findCatalogItems, findCatalogMonsters, giveCreature, giveItem } from "@/app/actions";
 import type { HeroPick } from "@/lib/heroes";
@@ -26,7 +27,7 @@ export function GiveToHero({ heroId, heroName }: { heroId: number; heroName: str
     return () => { stale = true; clearTimeout(t); };
   }, [q, own]);
 
-  if (!open) return <button className="btn btn-primary w-full" onClick={() => setOpen(true)}>🎁 Дать вещь</button>;
+  if (!open) return <button className="btn btn-primary w-full" onClick={() => setOpen(true)}><Ico e="🎁" /> Дать вещь</button>;
 
   const what = own ? name.trim() : pick?.name;
   const give = () =>
@@ -52,7 +53,7 @@ export function GiveToHero({ heroId, heroName }: { heroId: number; heroName: str
         </>
       ) : (
         <>
-          <input className="input w-full" type="search" placeholder="🔍 зелье, меч…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input w-full" type="search" placeholder="зелье, меч…" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="max-h-40 space-y-1 overflow-y-auto">
             {found.map((i) => (
               <button
@@ -94,12 +95,12 @@ export function GiveItemMenu({ itemKey, heroes, onGiven, label = "🎁 Дать 
     });
   return (
     <span className="relative inline-block">
-      <button className="btn btn-primary text-xs" disabled={pending} onClick={() => setOpen(!open)}>{pending ? "…" : `${label} ▾`}</button>
+      <button className="btn btn-primary text-xs" disabled={pending} onClick={() => setOpen(!open)}>{pending ? "…" : <>{icoText(label)} ▾</>}</button>
       {open && (
         <span className="absolute right-0 z-30 mt-1 block w-56 space-y-1 rounded-md border border-border bg-panel p-1 shadow-lg">
           {heroes.map((h) => (
             <button key={h.id} className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-panel-2" onClick={() => give(h)}>
-              {h.online ? "🟢" : "🔴"} {h.name}
+              <i className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: h.online ? "#4fd1b0" : "#ff6b5e" }} /> {h.name}
               {!h.online && <span className="block text-xs text-muted">не в сети — получит при подключении</span>}
             </button>
           ))}
@@ -125,7 +126,7 @@ export function GiveCreature({ heroId, heroName }: { heroId: number; heroName: s
     return () => { stale = true; clearTimeout(t); };
   }, [q, open]);
 
-  if (!open) return <button className="btn w-full" onClick={() => setOpen(true)}>🐾 Дать зверя</button>;
+  if (!open) return <button className="btn w-full" onClick={() => setOpen(true)}><Ico e="🐾" /> Дать зверя</button>;
 
   const give = (m: { key: string; name: string }) =>
     start(async () => {
@@ -136,7 +137,7 @@ export function GiveCreature({ heroId, heroName }: { heroId: number; heroName: s
   return (
     <div className="space-y-2 rounded-md border border-border p-2">
       <div className="flex gap-1">
-        <input className="input w-full" type="search" placeholder="🔍 лев, волк…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input w-full" type="search" placeholder="лев, волк…" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn text-xs" onClick={() => setOpen(false)} title="Закрыть">✕</button>
       </div>
       <div className="max-h-40 space-y-1 overflow-y-auto">

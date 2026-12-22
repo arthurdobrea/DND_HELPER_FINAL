@@ -1,3 +1,6 @@
+import { BookTabs } from "@/components/BookTabs";
+import { PageHead } from "@/components/PageHead";
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { connection } from "next/server";
 import { asc, eq, sql } from "drizzle-orm";
@@ -50,17 +53,16 @@ export default async function ParserPage({ searchParams }: PageProps<"/parser">)
           aiEnabled={geminiEnabled()}
           found={{ characters: characters.length, items: items.length }}
         />
-        <EntityBrowser key={current.id} bookId={current.id} characters={characters} items={items} />
+        <EntityBrowser key={`found-${current.id}`} bookId={current.id} characters={characters} items={items} />
       </>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-4">
-      <h1 className="font-display text-2xl text-accent">Парсер книг</h1>
-      <p className="text-sm text-muted">
-        Проходит по всей книге и выписывает персонажей (с блоками характеристик, если они есть) и предметы. Разбор делает Gemini, результаты хранятся в базе и общие для всех миров.
-      </p>
+    <div className="mx-auto w-full max-w-[94rem] p-4 sm:p-6">
+      <PageHead title="Разбор книг" sub="Gemini проходит книгу и выписывает персонажей, вместе с блоками характеристик, и предметы. Результат общий для всех миров.">
+        <BookTabs active="parse" />
+      </PageHead>
 
       {books.length === 0 ? (
         <p className="mt-6 text-muted">
@@ -73,9 +75,9 @@ export default async function ParserPage({ searchParams }: PageProps<"/parser">)
               <Link
                 key={b.id}
                 href={`/parser?book=${b.id}`}
-                className={`rounded-md border px-3 py-1.5 text-sm ${b.id === current?.id ? "border-accent bg-panel-2 text-accent" : "border-border text-muted hover:text-text"}`}
+                className={`chip ${b.id === current?.id ? "chip-on" : ""}`}
               >
-                📖 {b.title}
+                <Ico e="📖" /> {b.title}
                 {counts.get(b.id) ? ` · ${counts.get(b.id)}` : ""}
               </Link>
             ))}

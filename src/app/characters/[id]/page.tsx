@@ -72,24 +72,24 @@ export default async function CharacterPage({ params }: PageProps<"/characters/[
   const range = (list: SideGroup[]) => (list.length === 0 ? "" : list.length === 1 ? (list[0].level === 0 ? "заговоры" : `${list[0].level} круг`) : `${list[0].level === 0 ? "заговоры" : list[0].level} – ${list[list.length - 1].level} круг`);
   const leftTitle = right.length ? `Заклинания: ${range(left)}` : "Заклинания";
   const rightTitle = `Заклинания: ${range(right)}`;
-  const stickyCol = "xl:sticky xl:top-[calc(var(--header-h,49px)+64px)] xl:max-h-[calc(100dvh-var(--header-h,49px)-80px)] xl:overflow-y-auto xl:pr-1";
+  const stickyCol = "min-[1760px]:sticky min-[1760px]:top-[calc(var(--header-h,49px)+64px)] min-[1760px]:max-h-[calc(100dvh-var(--header-h,49px)-80px)] min-[1760px]:overflow-y-auto min-[1760px]:pr-1";
 
   return (
     <div>
       <CharacterLocations characterId={row.id} />
       {/* Недостающие переводы описаний дописываются в фоне, страница обновится сама. */}
       {loc.enabled && loc.missing.length > 0 && (
-        <div className="mx-auto mt-3 w-full max-w-3xl px-4">
+        <div className="no-print mx-auto mt-3 w-full max-w-3xl px-4">
           <AutoTranslate texts={loc.missing} />
         </div>
       )}
       {/* На широком экране: слева и справа карточки магии, по центру лист. На узком — карточки ниже листа. */}
-      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-start xl:gap-4 xl:px-4">
-        <SpellSideCards title={leftTitle} groups={left} className={`hidden xl:block ${stickyCol}`} />
+      <div className="min-[1760px]:grid min-[1760px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[1760px]:items-start min-[1760px]:gap-4 min-[1760px]:px-4">
+        <SpellSideCards title={leftTitle} groups={left} className={`hidden min-[1760px]:block print:hidden! ${stickyCol}`} />
         <CharacterSheet key={row.id} id={row.id} initial={sheet} refreshOnSpells />
-        <SpellSideCards title={rightTitle} groups={right} className={`hidden xl:block ${stickyCol}`} />
+        <SpellSideCards title={rightTitle} groups={right} className={`hidden min-[1760px]:block print:hidden! ${stickyCol}`} />
       </div>
-      <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 pb-10 xl:hidden">
+      <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 pb-10 min-[1760px]:hidden print:hidden">
         <SpellSideCards title="Заклинания" groups={groups} />
       </div>
     </div>

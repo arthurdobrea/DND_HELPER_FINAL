@@ -74,7 +74,7 @@ export function MonsterText({ d, rows, onDraft, onRows }: { d: ForgeDraft; rows:
         <div key={r.id} className="space-y-1 rounded-md border border-border p-2">
           <div className="flex items-center gap-2">
             <input value={r.name} onChange={(e) => setRow(r.id, { name: e.target.value })} className="input min-w-0 flex-1 py-1 text-sm font-semibold" />
-            <span className="text-[11px] text-muted">{SECTION_LABEL[r.section]}</span>
+            <span className="text-xs text-muted">{SECTION_LABEL[r.section]}</span>
           </div>
           <textarea value={r.desc} onChange={(e) => setRow(r.id, { desc: e.target.value })} rows={rowsFor(r.desc, 2)} className={area} />
         </div>

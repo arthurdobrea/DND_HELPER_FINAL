@@ -2,13 +2,14 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { entryRefs, findEntry, requireWorld } from "@/lib/world";
 import { catalogInfo, getItems, sourceOptions, type Item } from "@/lib/catalog";
-import { DAMAGE_TYPES, ITEM_CATEGORIES, RARITIES, RARITY_COLORS, label } from "@/lib/catalog/labels";
+import { DAMAGE_TYPES, ITEM_CATEGORIES, RARITIES, label } from "@/lib/catalog/labels";
 import { filterItems, formatPrice, parseItemFilter } from "@/lib/catalog/items";
 import { hrefWith } from "@/lib/url";
 import { resyncCatalog, saveEntryNotes, toggleEntry } from "@/app/actions";
 import { AutoForm } from "@/components/filters/AutoForm";
 import { Check, Field, Select, TriState, toOptions } from "@/components/filters/fields";
-import { CatalogLayout } from "@/components/CatalogLayout";
+import { PageHead } from "@/components/PageHead";
+import { CatalogLayout, MoreFilters, QuickChips, countFilters } from "@/components/CatalogLayout";
 import { CatalogSync } from "@/components/CatalogSync";
 import { ItemCard } from "@/components/ItemCard";
 import { TranslationBar } from "@/components/translate/TranslationBar";
@@ -18,6 +19,7 @@ import { PinButton } from "@/components/PinButton";
 import { GiveItemMenu } from "@/components/character/GiveItem";
 import { appHeroes } from "@/lib/heroes";
 import type { Metadata } from "next";
+import { ItemIcon } from "@/components/ItemIcon";
 import { pageMeta } from "@/lib/meta";
 
 const PAGE = 100;
@@ -56,21 +58,21 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
 
   const filters = (
     <>
+      <PageHead title="Предметы" sub={<>Цвет значка показывает редкость. У магических вещей цена примерная (≈).</>} className="mb-3" />
       <AutoForm action="/items">
         {openKey && <input type="hidden" name="open" value={openKey} />}
-        <Field label="Поиск">
-          <input name="q" type="search" defaultValue={f.q} placeholder="longsword, potion…" className="input w-full py-1.5 text-sm" />
-        </Field>
+        <input name="q" type="search" defaultValue={f.q} placeholder="Название: longsword, potion…" className="input w-full" aria-label="Поиск" />
         <Check name="inDesc" checked={f.inDesc} label="искать и в описании" />
+        <MoreFilters count={countFilters(sp, ["kind", "category"])}>
 
         <Field label="Тип">
-          <div className="flex overflow-hidden rounded-md border border-border text-xs">
+          <div className="seg">
             {[
               ["", "Все"],
               ["mundane", "Обычные"],
               ["magic", "Магические"],
             ].map(([v, l]) => (
-              <label key={v} className="flex-1 cursor-pointer px-2 py-1.5 text-center has-[:checked]:bg-accent has-[:checked]:text-bg">
+              <label key={v} className="has-[:checked]:bg-panel-2 has-[:checked]:text-text">
                 <input type="radio" name="kind" value={v} defaultChecked={f.kind === v} className="sr-only" />
                 {l}
               </label>
@@ -124,45 +126,41 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
             empty="По имени"
           />
         </Field>
+        </MoreFilters>
       </AutoForm>
-      <p className="mt-3 text-xs text-muted">
-        У магических предметов в API нет цены — используется оценка по редкости (≈).
-      </p>
-      <div className="mt-3 space-y-3">
-        <Link href={openKey ? `/items?open=${openKey}` : "/items"} className="btn w-full">
-          Сбросить фильтры
-        </Link>
-        <CatalogSync count={all.length} syncedAt={meta?.syncedAt} resync={resyncCatalog.bind(null, "items")} />
+      <div className="mt-3">
+        <QuickChips
+          items={[
+            { label: "Все", href: hrefWith("/items", sp, { kind: null, category: null }), on: !f.kind && !f.category },
+            { label: "Магические", href: hrefWith("/items", sp, { kind: f.kind === "magic" ? null : "magic" }), on: f.kind === "magic" },
+            { label: "Обычные", href: hrefWith("/items", sp, { kind: f.kind === "mundane" ? null : "mundane" }), on: f.kind === "mundane" },
+            ...(["weapon", "armor", "potion", "wondrous-item"] as const)
+              .filter((c) => categories.includes(c))
+              .map((c) => ({ label: label(ITEM_CATEGORIES, c), href: hrefWith("/items", sp, { category: f.category === c ? null : c }), on: f.category === c })),
+          ]}
+        />
       </div>
     </>
   );
 
   const list = (
     <>
-      <p className="mb-2 text-sm text-muted">Найдено: {found.length}</p>
-      <ul className="card divide-y divide-border overflow-hidden">
+      <p className="mb-1 text-sm text-muted">Найдено: {found.length}</p>
+      <ul>
         {found.slice(0, limit).map((i) => (
           <li key={i.key}>
-            <Link
-              href={hrefWith("/items", sp, { open: i.key })}
-              scroll={false}
-              className={`flex items-baseline gap-3 px-3 py-2 text-sm hover:bg-panel-2 ${i.key === openKey ? "bg-panel-2" : ""}`}
-            >
-              <span className="flex-1">
-                <span className={i.rarity ? RARITY_COLORS[i.rarity] : ""}>
+            <Link href={hrefWith("/items", sp, { open: i.key })} scroll={false} aria-current={i.key === openKey ? "true" : undefined} className={`row-link ${i.key === openKey ? "bg-panel-2" : ""}`}>
+              <ItemIcon category={i.category} rarity={i.rarity} />
+              <span className="min-w-0 flex-1 leading-tight">
+                <b className="block truncate">
                   {pinned.has(i.key) && "★ "}
                   {i.name}
-                </span>
-                <span className="ml-2 text-xs text-muted">
-                  {label(ITEM_CATEGORIES, i.category)}
-                  {i.rarity && ` · ${label(RARITIES, i.rarity)}`}
-                  {i.attunement && " · настройка"}
+                </b>
+                <span className="block truncate text-sm text-muted">
+                  {[label(ITEM_CATEGORIES, i.category), i.rarity && label(RARITIES, i.rarity).toLowerCase(), i.attunement && "настройка", i.source].filter(Boolean).join(" · ")}
                 </span>
               </span>
-              <span className="hidden text-xs text-muted xl:inline">{i.source}</span>
-              <span className="w-24 shrink-0 text-right text-xs text-muted">
-                {i.price !== null && `${i.priceEstimated ? "≈" : ""}${formatPrice(i.price)}`}
-              </span>
+              <b className="shrink-0 text-right">{i.price !== null && `${i.priceEstimated ? "≈" : ""}${formatPrice(i.price)}`}</b>
             </Link>
           </li>
         ))}
@@ -172,6 +170,12 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
           Показать ещё ({found.length - limit})
         </Link>
       )}
+      <div className="mt-6 space-y-3">
+        <Link href={openKey ? `/items?open=${openKey}` : "/items"} className="btn w-full">
+          Сбросить фильтры
+        </Link>
+        <CatalogSync count={all.length} syncedAt={meta?.syncedAt} resync={resyncCatalog.bind(null, "items")} />
+      </div>
     </>
   );
 
@@ -186,12 +190,14 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
         enabled={loc.enabled}
       />
       <ItemCard i={loc.entry} />
-      <GiveItemMenu itemKey={open.key} heroes={appHeroes(world.id)} />
-      <PinButton pinned={pinned.has(open.key)} toggle={toggleEntry.bind(null, "item", open.key)} />
+      <div className="flex flex-wrap items-start gap-2">
+        <GiveItemMenu itemKey={open.key} heroes={appHeroes(world.id)} />
+        <PinButton pinned={pinned.has(open.key)} toggle={toggleEntry.bind(null, "item", open.key)} />
+      </div>
       {pin && <NotesEditor key={pin.notes} initial={pin.notes} save={saveEntryNotes.bind(null, pin.id)} />}
     </div>
   ) : (
-    <p className="mt-10 text-center text-sm text-muted">Выберите предмет из списка</p>
+    <p className="hidden rounded-[14px] bg-panel p-10 text-center text-muted lg:block">Выберите предмет из списка</p>
   );
 
   return <CatalogLayout filters={filters} list={list} detail={detail} />;

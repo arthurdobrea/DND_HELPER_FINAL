@@ -14,14 +14,14 @@ function Row({ k, v }: { k: string; v?: string | null }) {
 
 export function ItemCard({ i }: { i: Item }) {
   return (
-    <article className="rounded-md bg-[var(--sb-bg)] p-5 text-[15px] leading-snug text-[var(--sb-text)] shadow-xl">
-      <h2 className="font-display text-3xl font-bold text-[var(--sb-rule)]">{i.name}</h2>
-      <p className="italic">
+    <article className="page-card">
+      <h2 className="font-display text-[1.95rem] leading-tight text-[var(--sb-rule)]">{i.name}</h2>
+      <p className="opacity-70">
         {label(ITEM_CATEGORIES, i.category)}
         {i.rarity && `, ${label(RARITIES, i.rarity).toLowerCase()}`}
         {i.attunement && ` (требует настройки${i.attunementDetail ? ` ${i.attunementDetail}` : ""})`}
       </p>
-      <div className="my-2 h-[3px] bg-gradient-to-r from-[var(--sb-rule)] to-transparent" />
+      <div className="my-3 h-0.5 bg-[var(--sb-rule)]" />
       <Row
         k="Цена"
         v={i.price !== null ? `${i.priceEstimated ? "≈ " : ""}${formatPrice(i.price)}${i.priceEstimated ? " (оценка по редкости, XGtE)" : ""}` : "—"}
@@ -50,7 +50,7 @@ export function ItemCard({ i }: { i: Item }) {
       )}
       {i.desc && (
         <>
-          <div className="my-2 h-[3px] bg-gradient-to-r from-[var(--sb-rule)] to-transparent" />
+          <div className="my-3 h-0.5 bg-[var(--sb-rule)]" />
           <RichText text={i.desc} />
         </>
       )}

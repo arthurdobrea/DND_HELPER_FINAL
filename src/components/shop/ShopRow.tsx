@@ -1,10 +1,12 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { toggleShopItem, toggleShopLock, updateShopItem } from "@/app/actions";
 
 type Props = {
+  icon?: ReactNode;
   id: number;
   itemKey: string;
   name: string;
@@ -25,7 +27,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function Step({ onClick, children, label }: { onClick: () => void; children: string; label: string }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="btn h-6 w-6 !p-0 text-xs leading-none">
+    <button type="button" aria-label={label} onClick={onClick} className="btn h-9 w-8 !p-0 text-base leading-none">
       {children}
     </button>
   );
@@ -37,7 +39,7 @@ const num = (v: string) => {
 };
 
 /** Строка товара: название, цена (зм) и остаток с кнопками −/+; сохраняется сама. */
-export function ShopRow({ id, itemKey, name, nameClass, subtitle, href, selected, price: p0, qty: q0, locked }: Props) {
+export function ShopRow({ icon, id, itemKey, name, nameClass, subtitle, href, selected, price: p0, qty: q0, locked }: Props) {
   const [vals, setVals] = useState<Vals>({ price: p0, qty: q0 });
   const [pending, start] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -75,7 +77,7 @@ export function ShopRow({ id, itemKey, name, nameClass, subtitle, href, selected
   const soldOut = qty === 0;
 
   return (
-    <li className={`flex items-center gap-3 px-3 py-2 text-sm ${selected ? "bg-panel-2" : "hover:bg-panel-2/60"} ${soldOut ? "opacity-60" : ""} ${lock.value ? "border-l-2 border-accent bg-accent/5" : ""}`}>
+    <li className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-2.5 py-2 text-sm ${selected ? "bg-panel-2" : "hover:bg-panel-2/60"} ${soldOut ? "opacity-60" : ""} ${lock.value ? "bg-accent/10" : ""}`}>
       <button
         type="button"
         aria-pressed={lock.value}
@@ -86,10 +88,11 @@ export function ShopRow({ id, itemKey, name, nameClass, subtitle, href, selected
         title={lock.value ? "Закреплено: рандомайзер оставит эту вещь. Нажмите, чтобы открепить" : "Закрепить: при броске рандомайзера эта вещь останется"}
         className={`h-7 w-7 shrink-0 rounded-md border text-sm transition ${lock.value ? "border-accent bg-accent/20" : "border-border opacity-40 hover:opacity-100"}`}
       >
-        {lock.value ? "🔒" : "🔓"}
+        {lock.value ? <Ico e="🔒" /> : <Ico e="🔓" />}
       </button>
-      <Link href={href} scroll={false} className="min-w-0 flex-1">
-        <span className={`block truncate ${nameClass}`}>{name}</span>
+      {icon}
+      <Link href={href} scroll={false} className="min-w-[8rem] flex-1 leading-tight">
+        <span className={`block truncate font-bold ${nameClass}`}>{name}</span>
         <span className="block truncate text-xs text-muted">
           {subtitle}
           {soldOut && <span className="ml-1 text-red-400">· нет в наличии</span>}
@@ -112,7 +115,7 @@ export function ShopRow({ id, itemKey, name, nameClass, subtitle, href, selected
             const v = num(e.target.value);
             change((c) => ({ ...c, price: v }));
           }}
-          className="input w-16 px-1 py-0.5 text-center text-xs"
+          className="input w-16 px-1 py-1 text-center"
         />
         <Step label="Дороже" onClick={() => change((c) => ({ ...c, price: round2((c.price ?? 0) + priceStep(c.price ?? 0)) }))}>
           +
@@ -122,7 +125,7 @@ export function ShopRow({ id, itemKey, name, nameClass, subtitle, href, selected
 
       <div className="flex items-center gap-1" title="Количество на складе">
         {qty === null ? (
-          <button type="button" className="btn h-6 px-2 py-0 text-xs" onClick={() => change((c) => ({ ...c, qty: 1 }))} title="Ограничить количество">
+          <button type="button" className="btn h-9 px-3 py-0 text-xs" onClick={() => change((c) => ({ ...c, qty: 1 }))} title="Ограничить количество">
             ∞
           </button>
         ) : (
@@ -138,7 +141,7 @@ export function ShopRow({ id, itemKey, name, nameClass, subtitle, href, selected
                 const v = Math.floor(num(e.target.value) ?? 0);
                 change((c) => ({ ...c, qty: v }));
               }}
-              className="input w-11 px-1 py-0.5 text-center text-xs"
+              className="input w-11 px-1 py-1 text-center"
             />
             <Step label="Больше" onClick={() => change((c) => ({ ...c, qty: (c.qty ?? 0) + 1 }))}>
               +

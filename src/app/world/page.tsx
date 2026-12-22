@@ -1,3 +1,4 @@
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb, schema } from "@/lib/db";
@@ -180,13 +181,13 @@ export default async function WorldPage({ searchParams }: PageProps<"/world">) {
       <section className="min-w-0 flex-1">
         {detail ?? (
           <div className="mx-auto max-w-xl p-10 text-center">
-            <h2 className="font-display text-2xl text-accent">В мире «{world.name}» пока нет закладок</h2>
-            <p className="mt-2 text-muted">Добавляйте их кнопкой «🔖 В закладки мира» или клавишей B в книге.</p>
+            <h2 className="font-display text-2xl">В мире «{world.name}» пока нет закладок</h2>
+            <p className="mt-2 text-muted">Добавляйте их кнопкой «<Ico e="🔖" /> В закладки мира» или клавишей B в книге.</p>
             <div className="mt-6 grid grid-cols-2 gap-2">
-              <Link href="/books" className="btn">📖 Страницы книг</Link>
-              <Link href="/spells" className="btn">✨ Заклинания</Link>
-              <Link href="/items" className="btn">🗡️ Предметы</Link>
-              <Link href="/monsters" className="btn">🐲 Монстры</Link>
+              <Link href="/books" className="btn"><Ico e="📖" /> Страницы книг</Link>
+              <Link href="/spells" className="btn"><Ico e="✨" /> Заклинания</Link>
+              <Link href="/items" className="btn"><Ico e="🗡️" /> Предметы</Link>
+              <Link href="/monsters" className="btn"><Ico e="🐲" /> Монстры</Link>
             </div>
           </div>
         )}

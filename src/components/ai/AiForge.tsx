@@ -1,7 +1,10 @@
 "use client";
 
+import { ToBattle } from "@/components/battle/ToBattle";
+import { PageHead } from "@/components/PageHead";
+import { Ico } from "@/components/Ico";
 import { useMemo, useState, useTransition } from "react";
-import { aiDelete, aiGenerate, aiGiveToHero, aiHistory, aiItemToShop, aiRefine, aiStar, aiToBattle, aiUpdate, type AiResult } from "@/app/ai-forge-actions";
+import { aiDelete, aiGenerate, aiGiveToHero, aiHistory, aiItemToShop, aiRefine, aiStar, aiUpdate, type AiResult } from "@/app/ai-forge-actions";
 import type { HeroPick } from "@/lib/heroes";
 import { createForgedNpc } from "@/app/forge-actions";
 import { stashCatch } from "@/app/fishing-actions";
@@ -37,6 +40,26 @@ const options = (map: Record<string, string>) =>
 const fileName = (s: string) => `${(s.trim() || "NPC").replace(/[\\/:*?"<>|]+/g, "_")}.pdf`;
 const isRedirect = (e: unknown) => !!e && typeof e === "object" && "digest" in e && String((e as { digest?: unknown }).digest).startsWith("NEXT_REDIRECT");
 
+/** Горн над формой: единственная картинка страницы. */
+function ForgeFire() {
+  return (
+    <svg viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" className="block h-28 w-full rounded-[14px]" aria-hidden="true">
+      <path d="M0 0h400v120H0z" fill="#5a1626" />
+      <path d="M0 120V70c60-30 90 10 140-10s80-50 130-20 80 0 130 20v60z" fill="#b13a24" />
+      <path d="M60 120c0-40 40-40 50-70 20 30 30 20 40 0 10 40 40 30 60-10 0 40 40 30 50 10 10 30 40 40 50 70z" fill="#ff8a3c" />
+      <path d="M120 120c0-26 30-30 40-52 14 26 34 14 44-6 4 30 34 34 40 58z" fill="#ffd27a" />
+      <path d="M112 60h176v16c-26 0-40 8-44 20h22v24H146V96h22c-6-14-30-18-56-36z" fill="#1d0a14" />
+      <path d="M112 60h176v6H122z" fill="#8a5468" />
+      <g fill="#ffe3a8">
+        <circle cx="92" cy="40" r="2.5" />
+        <circle cx="300" cy="34" r="3" />
+        <circle cx="332" cy="60" r="2" />
+        <circle cx="216" cy="26" r="2.5" />
+      </g>
+    </svg>
+  );
+}
+
 export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { initialHistory: AiCreation[]; enabled: boolean; openId?: number; heroes?: HeroPick[] }) {
   const [kind, setKind] = useState<AiKind>(() => initialHistory.find((c) => c.id === openId)?.kind ?? "monster");
   const [prompts, setPrompts] = useState<Record<AiKind, string>>({ monster: "", spell: "", item: "" });
@@ -58,20 +81,6 @@ export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { init
   const [saving, setSaving] = useState(false);
   const [heroId, setHeroId] = useState<number>(heroes[0]?.id ?? 0);
   const [giving, setGiving] = useState(false);
-  const [battleCount, setBattleCount] = useState(1);
-
-  function toBattle(c: AiCreation) {
-    setError(null);
-    start(async () => {
-      try {
-        const err = await aiToBattle(c.id, battleCount);
-        if (err) setError(err);
-      } catch (e) {
-        if (isRedirect(e)) throw e;
-        setError(e instanceof Error ? e.message : "Не удалось добавить в бой");
-      }
-    });
-  }
 
   async function giveToHero() {
     if (!current || !heroId) return;
@@ -236,32 +245,35 @@ export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { init
   const sel = "input py-1 text-sm";
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <>
+    <PageHead title="Кузница" sub="Опишите словами, Gemini соберёт карточку, а числа посчитаются по правилам." />
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(19rem,4fr)_minmax(0,8fr)]">
       <div className="min-w-0 space-y-4">
+        <ForgeFire />
         {/* ===== Тип ===== */}
-        <div className="flex gap-1 rounded-lg border border-border bg-panel p-1">
+        <div className="seg">
           {AI_KINDS.map((k) => (
             <button
               key={k.id}
               type="button"
               onClick={() => setKind(k.id)}
-              className={`flex-1 rounded-md px-3 py-2 text-sm ${kind === k.id ? "bg-panel-2 font-semibold text-accent" : "text-muted hover:text-text"}`}
+              data-on={kind === k.id}
             >
-              {k.icon} {k.label}
+              <Ico e={k.icon} /> {k.label}
             </button>
           ))}
         </div>
 
-        <div className="-mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+        <div className="-mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
           Собрать вручную, без ИИ:
           <Link href="/npcs/builder" className="hover:text-accent">
-            🐲 существо
+            <Ico e="🐲" /> существо
           </Link>
           <Link href="/ai-forge/build/new?kind=spell" className="hover:text-accent">
-            ✨ заклинание
+            <Ico e="✨" /> заклинание
           </Link>
           <Link href="/ai-forge/build/new?kind=item" className="hover:text-accent">
-            🗡️ предмет
+            <Ico e="🗡️" /> предмет
           </Link>
         </div>
 
@@ -276,7 +288,7 @@ export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { init
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !busy) void generate();
             }}
-            rows={4}
+            rows={5}
             maxLength={2000}
             placeholder={PLACEHOLDER[kind]}
             className="input w-full resize-y text-base leading-relaxed"
@@ -356,25 +368,80 @@ export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { init
                 ))}
               </select>
             </label>
-            <div className="flex overflow-hidden rounded-md border border-border text-xs">
+            <div className="seg min-w-0 flex-1">
               {(
                 [
-                  ["fast", "⚡ Быстро", "Модель из GEMINI_MODEL (Flash-Lite): дёшево, около 0,4 цента за монстра"],
-                  ["quality", "💎 Качественнее", "Модель из GEMINI_MODEL_QUALITY (3.5 Flash): умнее, около 2–3 центов за монстра"],
+                  ["fast", "Быстро", "Модель из GEMINI_MODEL (Flash-Lite): дёшево, около 0,4 цента за монстра"],
+                  ["quality", "Качественнее", "Модель из GEMINI_MODEL_QUALITY (3.5 Flash): умнее, около 2–3 центов за монстра"],
                 ] as const
               ).map(([q, label, title]) => (
-                <button key={q} type="button" title={title} onClick={() => setQuality(q)} className={`px-2.5 py-1.5 ${quality === q ? "bg-panel-2 text-accent" : "text-muted hover:text-text"}`}>
+                <button key={q} type="button" title={title} onClick={() => setQuality(q)} data-on={quality === q}>
                   {label}
                 </button>
               ))}
             </div>
-            <span className="hidden text-xs text-muted md:inline">Ctrl+Enter — сгенерировать</span>
-            <button type="button" className="btn btn-primary ml-auto px-5 py-2 text-base" disabled={!!busy || !enabled} onClick={() => void generate()}>
-              {busy === "gen" ? "Куём…" : "🔮 Сгенерировать"}
+            <button type="button" className="btn btn-primary min-h-12 w-full text-base" disabled={!!busy || !enabled} onClick={() => void generate()}>
+              {busy === "gen" ? "Куём…" : <><Ico e="🔮" /> {"Выковать"}</>}
             </button>
           </div>
         </section>
 
+      {/* ===== История ===== */}
+      <aside className="card flex max-h-[34rem] flex-col overflow-hidden">
+        <div className="flex items-center gap-2 border-b border-border p-3">
+          <span className="font-display text-lg">История</span>
+          <select value={histFilter} onChange={(e) => setHistFilter(e.target.value as typeof histFilter)} className="input ml-auto py-1 text-xs" aria-label="Фильтр истории">
+            <option value="all">все</option>
+            <option value="star">★ избранное</option>
+            {AI_KINDS.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.label.toLowerCase()}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="text-xs text-muted hover:text-text" title="Обновить" onClick={() => void aiHistory().then(setHistory)}>
+            ⟳
+          </button>
+        </div>
+        <ul className="flex-1 overflow-y-auto">
+          {shownHistory.length === 0 && <li className="p-4 text-center text-sm text-muted">Пока пусто</li>}
+          {shownHistory.map((c) => (
+            <li key={c.id} className={`group flex items-center gap-2 border-b border-border px-3 py-2 text-sm ${current?.id === c.id ? "bg-panel-2" : "hover:bg-panel-2/60"}`}>
+              <button
+                type="button"
+                className="min-w-0 flex-1 text-left"
+                onClick={() => {
+                  open(c);
+                  setKind(c.kind);
+                  setVariants((v) => (v.some((x) => x.id === c.id) ? v : []));
+                }}
+              >
+                <span className="block truncate">
+                  <Ico e={icon(c.kind)} /> {c.name}
+                </span>
+                <span className="block text-xs text-muted">
+                  {entitySubtitle(c.entity)} · {new Date(c.createdAt).toLocaleDateString("ru-RU")}
+                </span>
+              </button>
+              <button
+                type="button"
+                className={c.starred ? "text-accent" : "text-muted opacity-60 hover:opacity-100"}
+                onClick={() => void toggleStar(c)}
+                title="Избранное не удаляется при чистке истории"
+              >
+                {c.starred ? "★" : "☆"}
+              </button>
+              <button type="button" className="text-muted opacity-0 hover:text-red-400 group-hover:opacity-100" onClick={() => void remove(c)} title="Удалить">
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="border-t border-border p-2 text-xs text-muted">Хранятся последние 60 генераций; ★ избранное — всегда.</p>
+      </aside>
+      </div>
+
+      <div className="min-w-0 space-y-4">
         {error && <p className="rounded-md border border-red-500/40 bg-red-500/10 p-2 text-sm text-red-300">{error}</p>}
         {notice && <p className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2 text-sm text-emerald-300">{notice}</p>}
 
@@ -397,14 +464,14 @@ export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { init
         {/* ===== Результат ===== */}
         {busy === "gen" && <div className="card animate-pulse p-4 text-center text-sm text-muted">Gemini придумывает… обычно 10–40 секунд</div>}
         {current ? (
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_14rem]">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_15rem]">
             <div className={`min-w-0 space-y-2 ${busy ? "opacity-60" : ""}`}>
               {editing && (
                 <div className="card space-y-3 p-4">
                   <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
-                    <span className="font-display text-lg text-accent">✏️ Быстрая правка текста</span>
+                    <span className="font-display text-lg"><Ico e="✏️" /> Быстрая правка текста</span>
                     <button type="button" className="btn btn-primary ml-auto px-4" disabled={saving} onClick={() => void saveEdit()}>
-                      {saving ? "Сохраняю…" : "💾 Сохранить"}
+                      {saving ? "Сохраняю…" : <><Ico e="💾" /> {"Сохранить"}</>}
                     </button>
                     <button type="button" className="btn" disabled={saving} onClick={stopEdit}>
                       Отмена
@@ -444,18 +511,19 @@ export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { init
 
             {/* Действия */}
             <div className="space-y-2">
+              {draft && <ToBattle key={current.id} monsterKey={`forge:${current.id}`} disabled={!!editing} className="w-full" />}
               <button type="button" className="btn w-full" disabled={!!busy} onClick={() => void generate()} title="Ещё раз по тому же описанию и параметрам">
-                🔄 Другой вариант
+                <Ico e="🔄" /> Другой вариант
               </button>
               <button type="button" className={`btn w-full ${editing ? "border-accent text-accent" : ""}`} disabled={!!busy || saving} onClick={() => (editing ? stopEdit() : startEdit())} title="Править всё вручную: поля и текст способностей, без сборщика">
-                {editing ? "✕ Закрыть правку" : "✏️ Править текст"}
+                {editing ? "✕ Закрыть правку" : <><Ico e="✏️" /> {"Править текст"}</>}
               </button>
               <Link
                 href={current.kind === "monster" ? `/npcs/builder?ai=${current.id}` : `/ai-forge/build/${current.id}`}
-                className="btn btn-primary block w-full text-center"
+                className="btn w-full"
                 title="Пересобрать: статы, способности, блоки свойств — с сохранением обратно в кузницу"
               >
-                🧩 В сборщик
+                <Ico e="🧩" /> В сборщик
               </Link>
               <div className="card space-y-2 p-2">
                 <textarea
@@ -477,7 +545,7 @@ export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { init
                       key={h}
                       type="button"
                       disabled={!!busy}
-                      className="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted hover:border-accent hover:text-accent"
+                      className="rounded border border-border px-1.5 py-0.5 text-xs text-muted hover:border-accent hover:text-accent"
                       onClick={() => doRefine(h)}
                     >
                       {h}
@@ -485,41 +553,27 @@ export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { init
                   ))}
                 </div>
                 <button type="button" className="btn w-full text-sm" disabled={!!busy || !refine.trim()} onClick={() => doRefine()}>
-                  {busy === "refine" ? "Дорабатываю…" : "✏️ Уточнить"}
+                  {busy === "refine" ? "Дорабатываю…" : <><Ico e="✏️" /> {"Уточнить"}</>}
                 </button>
               </div>
 
               {draft && (
                 <>
-                  <div className="flex gap-1">
-                    <button type="button" className="btn min-w-0 flex-1" disabled={pending || !!editing} onClick={() => toBattle(current)} title={editing ? "Сначала сохраните правку" : "Добавить в текущий бой и открыть трекер"}>
-                      ⚔️ В бой
-                    </button>
-                    <input
-                      value={battleCount}
-                      onChange={(e) => setBattleCount(Math.min(20, Math.max(1, Math.floor(Number(e.target.value) || 1))))}
-                      onFocus={(e) => e.target.select()}
-                      inputMode="numeric"
-                      className="input w-12 px-1 text-center"
-                      aria-label="Сколько существ добавить в бой"
-                      title="Сколько"
-                    />
-                  </div>
                   <button type="button" className="btn w-full" disabled={pending} onClick={() => createNpc(draft)}>
-                    {pending ? "Создаю…" : "🎭 Создать NPC"}
+                    {pending ? "Создаю…" : <><Ico e="🎭" /> {"Создать NPC"}</>}
                   </button>
                   <button type="button" className="btn w-full" onClick={() => void pdf(draft)}>
-                    📄 PDF-лист
+                    <Ico e="📄" /> PDF-лист
                   </button>
                 </>
               )}
               {current.entity.kind === "item" && (
                 <>
                   <button type="button" className="btn w-full" onClick={() => void toShop(current)}>
-                    🏺 В магазин
+                    <Ico e="🏺" /> В магазин
                   </button>
                   <button type="button" className="btn w-full" onClick={() => void toFishing(current)}>
-                    🎣 В заготовки рыбалки
+                    <Ico e="🎣" /> В заготовки рыбалки
                   </button>
                 </>
               )}
@@ -528,84 +582,31 @@ export function AiForge({ initialHistory, enabled, openId, heroes = [] }: { init
                   <select value={heroId} onChange={(e) => setHeroId(Number(e.target.value))} className="input w-full py-1 text-sm" aria-label="Герой">
                     {heroes.map((h) => (
                       <option key={h.id} value={h.id}>
-                        {h.online ? "🟢" : "🔴"} {h.name}
+                        {h.name}{h.online ? " · на связи" : ""}
                       </option>
                     ))}
                   </select>
                   <button type="button" className="btn w-full text-sm" disabled={giving || !heroId} onClick={() => void giveToHero()} title="Отправить в приложение игрока">
-                    {giving ? "…" : current.kind === "monster" ? "🐾 Дать зверя" : current.kind === "spell" ? "📜 Дать свиток" : "🎁 Дать вещь"}
+                    {giving ? "…" : current.kind === "monster" ? <><Ico e="🐾" /> {"Дать зверя"}</> : current.kind === "spell" ? <><Ico e="📜" /> {"Дать свиток"}</> : <><Ico e="🎁" /> {"Дать вещь"}</>}
                   </button>
                 </div>
               )}
               <button type="button" className={`btn w-full ${current.starred ? "text-accent" : ""}`} onClick={() => void toggleStar(current)}>
                 {current.starred ? "★ В избранном" : "☆ В избранное"}
               </button>
-              {current.prompt && <p className="whitespace-pre-line text-[11px] text-muted">Запрос: {current.prompt}</p>}
+              {current.prompt && <p className="whitespace-pre-line text-xs text-muted">Запрос: {current.prompt}</p>}
             </div>
           </div>
         ) : (
           busy !== "gen" && (
             <div className="card p-8 text-center text-sm text-muted">
-              Опишите, что нужно, и нажмите «Сгенерировать». У монстров бонусы атак, Сл и урон пересчитываются по правилам из характеристик и CR. Результат можно открыть в сборщике,
+              Опишите, что нужно, и нажмите «Выковать». У монстров бонусы атак, Сл и урон пересчитываются по правилам из характеристик и CR. Результат можно открыть в сборщике,
               сделать из него NPC, положить в магазин или в заготовки рыбалки.
             </div>
           )
         )}
       </div>
-
-      {/* ===== История ===== */}
-      <aside className="card flex max-h-[calc(100dvh-var(--header-h,49px)-2rem)] flex-col overflow-hidden xl:sticky xl:top-[calc(var(--header-h,49px)+1rem)]">
-        <div className="flex items-center gap-2 border-b border-border p-3">
-          <span className="font-display text-lg text-accent">История</span>
-          <select value={histFilter} onChange={(e) => setHistFilter(e.target.value as typeof histFilter)} className="input ml-auto py-1 text-xs" aria-label="Фильтр истории">
-            <option value="all">все</option>
-            <option value="star">★ избранное</option>
-            {AI_KINDS.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.icon} {k.label.toLowerCase()}
-              </option>
-            ))}
-          </select>
-          <button type="button" className="text-xs text-muted hover:text-text" title="Обновить" onClick={() => void aiHistory().then(setHistory)}>
-            ⟳
-          </button>
-        </div>
-        <ul className="flex-1 overflow-y-auto">
-          {shownHistory.length === 0 && <li className="p-4 text-center text-sm text-muted">Пока пусто</li>}
-          {shownHistory.map((c) => (
-            <li key={c.id} className={`group flex items-center gap-2 border-b border-border px-3 py-2 text-sm ${current?.id === c.id ? "bg-panel-2" : "hover:bg-panel-2/60"}`}>
-              <button
-                type="button"
-                className="min-w-0 flex-1 text-left"
-                onClick={() => {
-                  open(c);
-                  setKind(c.kind);
-                  setVariants((v) => (v.some((x) => x.id === c.id) ? v : []));
-                }}
-              >
-                <span className="block truncate">
-                  {icon(c.kind)} {c.name}
-                </span>
-                <span className="block text-[11px] text-muted">
-                  {entitySubtitle(c.entity)} · {new Date(c.createdAt).toLocaleDateString("ru-RU")}
-                </span>
-              </button>
-              <button
-                type="button"
-                className={c.starred ? "text-accent" : "text-muted opacity-60 hover:opacity-100"}
-                onClick={() => void toggleStar(c)}
-                title="Избранное не удаляется при чистке истории"
-              >
-                {c.starred ? "★" : "☆"}
-              </button>
-              <button type="button" className="text-muted opacity-0 hover:text-red-400 group-hover:opacity-100" onClick={() => void remove(c)} title="Удалить">
-                ✕
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="border-t border-border p-2 text-[11px] text-muted">Хранятся последние 60 генераций; ★ избранное — всегда.</p>
-      </aside>
     </div>
+    </>
   );
 }

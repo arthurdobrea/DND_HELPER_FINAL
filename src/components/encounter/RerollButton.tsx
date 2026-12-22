@@ -1,5 +1,7 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
+
 /** Кнопка отправки формы столкновения: перед отправкой подставляет новое случайное зерно — каждый клик даёт новый вариант. */
 export function RerollButton({ label }: { label: string }) {
   return (
@@ -11,7 +13,7 @@ export function RerollButton({ label }: { label: string }) {
         if (seed instanceof HTMLInputElement) seed.value = String(1 + Math.floor(Math.random() * 2_000_000_000));
       }}
     >
-      {label}
+      <Ico n="dice" /> {label}
     </button>
   );
 }

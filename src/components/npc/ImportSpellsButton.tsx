@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { importNpcSpells } from "@/app/actions";
@@ -24,7 +25,7 @@ export function ImportSpellsButton({ id }: { id: number }) {
           })
         }
       >
-        {pending ? "…" : "🔄 Заклинания из статблока"}
+        {pending ? "…" : <><Ico e="🔄" /> {"Заклинания из статблока"}</>}
       </button>
       {note && <span className="text-xs text-muted">{note}</span>}
     </span>

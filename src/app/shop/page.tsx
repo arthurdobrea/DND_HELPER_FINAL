@@ -1,3 +1,5 @@
+import { ItemIcon } from "@/components/ItemIcon";
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { connection } from "next/server";
 import { asc, eq } from "drizzle-orm";
@@ -86,7 +88,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
   const roller = rolling && (
     <section className="relative order-2 border-border bg-panel p-3 lg:order-none lg:overflow-y-auto lg:border-r">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-display text-lg text-accent">🎲 Рандомайзер лута</h2>
+        <h2 className="font-display text-lg"><Ico e="🎲" /> Случайный товар</h2>
         <Link href={hrefWith("/shop", sp, { roll: null })} className="text-xs text-muted hover:text-accent">
           закрыть ✕
         </Link>
@@ -98,7 +100,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
   const picker = adding && (
     <section className="relative order-2 border-border bg-panel p-3 lg:order-none lg:overflow-y-auto lg:border-r">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-display text-lg text-accent">Каталог вещей</h2>
+        <h2 className="font-display text-lg">Каталог вещей</h2>
         <Link href={hrefWith("/shop", sp, { add: null, q: null, kind: null, category: null, rarity: null, priceMin: null, priceMax: null, limit: null })} className="text-xs text-muted hover:text-accent">
           закрыть ✕
         </Link>
@@ -176,12 +178,12 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
   );
 
   const shelfView = (
-    <section className="relative order-3 p-3 lg:order-none lg:overflow-y-auto">
+    <section className="relative order-3 p-4 sm:p-6 lg:order-none lg:overflow-y-auto">
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto">
-          <h1 className="font-display text-2xl text-accent">🏺 Магазин артефактов</h1>
-          <p className="text-xs text-muted">
-            Мир «{world.name}» · позиций: {rows.length}
+          <h1 className="font-display text-[clamp(1.9rem,3.2vw,2.5rem)] leading-[1.08]">Магазин</h1>
+          <p className="mt-1 text-base text-muted">
+            Позиций: {rows.length}
             {rows.length > 0 && (
               <>
                 {" "}
@@ -198,7 +200,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
         )}
         {!rolling && (
           <Link href={hrefWith("/shop", sp, { roll: "1", add: null })} className="btn" title="Случайно наполнить магазин по настройкам: типы вещей, редкость, количество">
-            🎲 Рандомайзер лута
+            <Ico e="🎲" /> Случайный товар
           </Link>
         )}
         {rows.length > 0 &&
@@ -210,11 +212,11 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
               className="btn"
               title={`В PDF попадут вещи в наличии (${inStockCount}): название, цена и описание списком. Язык — как переключатель RU/EN ниже`}
             >
-              📄 Экспорт в PDF{lang === "en" ? " (EN)" : ""}
+              <Ico e="📄" /> Экспорт в PDF{lang === "en" ? " (EN)" : ""}
             </a>
           ) : (
             <span className="btn cursor-not-allowed opacity-50" title="Все вещи закончились — экспортировать нечего">
-              📄 Экспорт в PDF
+              <Ico e="📄" /> Экспорт в PDF
             </span>
           ))}
         {rows.length > 0 && <ClearShopButton clear={clearShop} />}
@@ -242,7 +244,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
               </Link>
               {!rolling && (
                 <Link href={hrefWith("/shop", sp, { roll: "1", add: null })} className="btn">
-                  🎲 Случайный ассортимент
+                  <Ico e="🎲" /> Случайный ассортимент
                 </Link>
               )}
             </div>
@@ -251,14 +253,15 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
       ) : (
         [...groups.entries()].map(([category, list]) => (
           <div key={category} className="mt-4">
-            <h2 className="px-1 pb-1 text-xs font-medium uppercase tracking-wide text-muted">{label(ITEM_CATEGORIES, category)}</h2>
-            <ul className="card divide-y divide-border overflow-hidden">
+            <h2 className="px-1 pb-1.5 font-display text-xl">{label(ITEM_CATEGORIES, category)}</h2>
+            <ul className="card overflow-hidden p-1.5">
               {list.map(({ row, item }) => (
                 <ShopRow
                   key={row.id}
                   id={row.id}
                   itemKey={row.itemKey}
                   name={item.name}
+                  icon={<ItemIcon category={item.category} rarity={item.rarity} size={38} />}
                   nameClass={item.rarity ? RARITY_COLORS[item.rarity] : ""}
                   subtitle={[item.rarity && label(RARITIES, item.rarity), item.attunement && "настройка"].filter(Boolean).join(" · ") || item.source}
                   href={hrefWith("/shop", sp, { open: row.itemKey })}
@@ -277,7 +280,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
 
   const openLoc = openItem ? localize("item", openItem, lang) : null;
   const detail = (
-    <section className="sticky top-[var(--header-h,49px)] z-10 order-1 max-h-[45dvh] overflow-y-auto border-b border-border bg-bg p-3 lg:static lg:order-none lg:max-h-none lg:border-b-0 lg:border-l">
+    <section className={`sticky top-[var(--header-h,49px)] z-10 order-1 max-h-[45dvh] overflow-y-auto border-b border-border bg-bg p-4 ${openItem ? "" : "max-lg:hidden"} lg:static lg:order-none lg:max-h-none lg:border-b-0 lg:border-l`}>
       {openItem && openLoc ? (
         <div className="space-y-3">
           {/* Вещи из магазина переводит панель над полкой; здесь — только для вещи из каталога, которой в магазине нет */}

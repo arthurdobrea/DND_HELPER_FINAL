@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useEffect, useState, useTransition } from "react";
 import { aiCatch, aiHook } from "@/app/ai-forge-actions";
 import { creatureToBattle, fishCatch, giveCatch, noteStash, removeStash, stashCatch, type PartyMember, type StashEntry } from "@/app/fishing-actions";
@@ -41,28 +42,47 @@ function TierBadge({ tier }: { tier: TierId }) {
   const t = TIER_BY_ID[tier];
   return (
     <span className={`rounded-full border px-2 py-0.5 text-sm ${t.color}`}>
-      {t.icon} {t.title}
+      <Ico e={t.icon} /> {t.title}
     </span>
   );
 }
 
 /** Полная карточка улова. */
+/** Озеро, пока ничего не поймано. */
+function Lake() {
+  return (
+    <svg viewBox="0 0 800 420" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 -z-10 h-full w-full" aria-hidden="true">
+      <path d="M0 0h800v420H0z" fill="#12404a" />
+      <path d="M0 0h800v110H0z" fill="#a33a5a" />
+      <path d="M0 110c140-50 220-10 340-40s260-30 460 30v20H0z" fill="#4a1d3a" />
+      <path d="M0 116h800v90H0z" fill="#2c7a80" />
+      <path d="M0 200c200-20 400 20 800 0v90H0z" fill="#1d5c66" />
+      <path d="M620 0c-10 60-30 100-34 150" stroke="#f8eef2" strokeWidth="2" fill="none" />
+      <ellipse cx="586" cy="160" rx="42" ry="8" fill="none" stroke="#b9e4e2" strokeWidth="2" opacity=".6" />
+      <path d="M578 146h16v14h-16z" fill="#f8eef2" />
+      <path d="M578 138h16v9h-16z" fill="#ff6b5e" />
+      <path d="M120 340c40-34 110-34 150 0-40 34-110 34-150 0zM264 340l38-24v48zM500 372c26-20 70-20 96 0-26 20-70 20-96 0zM592 372l24-15v30z" fill="#0d333c" />
+      <path d="M40 420c10-60-10-90 6-150M70 420c0-50 20-70 14-120M760 420c-10-50 14-90 0-140" stroke="#1f7a62" strokeWidth="7" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function CatchView({ c, onBattle, battleBusy }: { c: Catch; onBattle?: () => void; battleBusy?: boolean }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <TierBadge tier={c.tier} />
         <span className="text-sm text-muted">
-          {kindIcon(c.kind)} {c.kind === "junk" ? "Мусор" : CATCH_KINDS.find((k) => k.id === c.kind)?.label}
+          <Ico e={kindIcon(c.kind)} /> {c.kind === "junk" ? "Мусор" : CATCH_KINDS.find((k) => k.id === c.kind)?.label}
         </span>
-        {c.aiId && <span className="rounded border border-violet-500/50 px-1.5 text-xs text-violet-300" title="Сгенерировано Gemini; править можно в Кузнице">🔮 ИИ</span>}
+        {c.aiId && <span className="rounded border border-violet-500/50 px-1.5 text-xs text-violet-300" title="Сгенерировано Gemini; править можно в Кузнице"><Ico e="🔮" /> ИИ</span>}
         {c.value !== null && <span className="text-xs text-muted">бросок {c.value}</span>}
       </div>
       {c.kind === "item" && c.item && <ItemCard i={c.item} />}
       {c.kind === "scroll" && c.spell && (
         <>
           <div className="card border-amber-500/40 p-3 text-sm">
-            📜 <b>Свиток заклинания</b> · {c.spell.level ? `${c.spell.level} круг` : "заговор"} · Сл спасброска <b>{c.scroll?.dc}</b>, бонус атаки <b>+{c.scroll?.attack}</b>. Если заклинания нет в списке
+            <Ico e="📜" /> <b>Свиток заклинания</b> · {c.spell.level ? `${c.spell.level} круг` : "заговор"} · Сл спасброска <b>{c.scroll?.dc}</b>, бонус атаки <b>+{c.scroll?.attack}</b>. Если заклинания нет в списке
             класса читающего — проверка базовой характеристики Сл {10 + (c.spell.level || 0)}.
           </div>
           <SpellCard s={c.spell} />
@@ -70,31 +90,31 @@ function CatchView({ c, onBattle, battleBusy }: { c: Catch; onBattle?: () => voi
       )}
       {c.kind === "treasure" && c.treasure && (
         <div className="card space-y-1 p-4">
-          <div className="font-display text-2xl text-accent">💰 Сокровище · ≈ {c.treasure.gp.toLocaleString("ru")} зм</div>
+          <div className="font-display text-2xl"><Ico e="💰" /> Сокровище · ≈ {c.treasure.gp.toLocaleString("ru")} зм</div>
           {c.treasure.lines.map((l, i) => (
             <p key={i}>{l}</p>
           ))}
         </div>
       )}
       {c.kind === "hook" && c.hook && (
-        <div className="card border-l-4 border-l-accent p-4 font-display text-xl leading-relaxed" style={{ borderRadius: 0 }}>
-          🍾 {c.hook}
+        <div className="card p-5 font-display text-xl leading-relaxed">
+          <Ico e="🍾" /> {c.hook}
         </div>
       )}
       {c.kind === "creature" && c.monster && (
         <>
           <div className="card flex flex-wrap items-center gap-2 border-red-500/40 p-3 text-sm">
-            🐙 Из воды показывается <b>{c.monster.name}</b> — и оно не намерено отпускать леску!
+            <Ico e="🐙" /> Из воды показывается <b>{c.monster.name}</b> — и оно не намерено отпускать леску!
             {onBattle && (
               <button type="button" className="btn btn-danger ml-auto" disabled={battleBusy} onClick={onBattle}>
-                {battleBusy ? "…" : "⚔️ В бой"}
+                {battleBusy ? "…" : <><Ico e="⚔️" /> {"В бой"}</>}
               </button>
             )}
           </div>
           <StatBlock m={c.monster} lang="ru" />
         </>
       )}
-      {c.kind === "junk" && <div className="card p-4 font-display text-2xl">🥾 {c.junk}</div>}
+      {c.kind === "junk" && <div className="card p-4 font-display text-2xl"><Ico e="🥾" /> {c.junk}</div>}
     </div>
   );
 }
@@ -246,14 +266,13 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
   const inputCls = "input w-full text-center text-xl";
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[22rem_minmax(0,1fr)_22rem]">
+    <div className="grid gap-4 xl:grid-cols-[20rem_minmax(0,1fr)_18rem]">
       {/* ================= Слева: заброс ================= */}
       <div className="space-y-4">
         <section className="card space-y-3 p-4">
-          <h2 className="font-display text-2xl text-accent">🎣 Заброс</h2>
-          <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
             <label className="block">
-              <span className="mb-1 block text-xs text-muted">d20</span>
+              <span className="mb-1 block text-sm text-muted">Бросок d20</span>
               <input
                 value={roll}
                 onChange={(e) => setRoll(e.target.value.replace(/[^\d-]/g, ""))}
@@ -266,26 +285,26 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
             </label>
             <span className="pb-2 text-xl text-muted">+</span>
             <label className="block">
-              <span className="mb-1 block text-xs text-muted">бонус</span>
+              <span className="mb-1 block text-sm text-muted">Бонус</span>
               <input value={bonus} onChange={(e) => setBonus(e.target.value.replace(/[^\d-]/g, ""))} inputMode="numeric" className={inputCls} title="Например, бонус Выживания или удочка получше" />
             </label>
           </div>
           <div className="flex gap-2">
             <button type="button" className="btn btn-primary flex-1" disabled={busy} onClick={() => pull()}>
-              🪝 Тянуть
+              <Ico e="🪝" /> Тянуть
             </button>
             <button type="button" className="btn" disabled={busy} onClick={() => pull(d20())} title="Бросить d20 здесь и сразу тянуть">
-              🎲 d20
+              <Ico e="🎲" /> d20
             </button>
           </div>
 
           <label className="block text-sm">
-            <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Кто ловит</span>
+            <span className="mb-1 block text-xs text-muted">Кто ловит</span>
             <select value={cfg.heroId} onChange={(e) => save({ heroId: Number(e.target.value) })} className="input w-full py-1 text-sm">
               <option value={0}>— никто —</option>
               {party.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.app ? "📱 " : ""}
+                  {p.app ? "" : ""}
                   {p.name}
                 </option>
               ))}
@@ -293,19 +312,19 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
           </label>
 
           <div className="space-y-1">
-            <span className="block text-xs uppercase tracking-wide text-muted">Откуда вещи и свитки</span>
-            <div className="grid grid-cols-2 gap-1 text-xs">
-              <button type="button" onClick={() => save({ source: "catalog" })} className={`rounded-md border px-2 py-1.5 ${cfg.source === "catalog" ? "border-accent bg-panel-2 text-accent" : "border-border text-muted"}`}>
-                📚 Каталог
+            <span className="block text-xs text-muted">Откуда вещи и свитки</span>
+            <div className="seg">
+              <button type="button" onClick={() => save({ source: "catalog" })} data-on={cfg.source === "catalog"}>
+                Каталог
               </button>
               <button
                 type="button"
                 disabled={!aiEnabled}
                 title={aiEnabled ? "Gemini придумывает вещь со статблоком и историей (≈0,1–0,2 цента)" : "Нужен GEMINI_API_KEY в .env"}
                 onClick={() => save({ source: "ai" })}
-                className={`rounded-md border px-2 py-1.5 ${cfg.source === "ai" ? "border-violet-500 bg-panel-2 text-violet-300" : "border-border text-muted"} disabled:opacity-40`}
+                data-on={cfg.source === "ai"} className="disabled:opacity-40"
               >
-                🔮 ИИ (Gemini)
+                Кузница (Gemini)
               </button>
             </div>
           </div>
@@ -317,7 +336,7 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
             <div className="grid grid-cols-5 gap-1 text-center text-xs">
               {CATCH_KINDS.map((k) => (
                 <label key={k.id} className="block" title={k.label}>
-                  <span className="block">{k.icon}</span>
+                  <span className="block"><Ico e={k.icon} /></span>
                   <input
                     type="number"
                     min={0}
@@ -328,7 +347,7 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
                   />
                 </label>
               ))}
-              <button type="button" className="col-span-5 text-[11px] text-muted hover:text-text" onClick={() => save({ weights: DEFAULT_WEIGHTS })}>
+              <button type="button" className="col-span-5 text-xs text-muted hover:text-text" onClick={() => save({ weights: DEFAULT_WEIGHTS })}>
                 сбросить (45 / 20 / 20 / 10 / 5)
               </button>
             </div>
@@ -340,15 +359,15 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
           <table className="w-full text-sm">
             <tbody>
               {TIERS.map((t) => (
-                <tr key={t.id} className="border-t border-border first:border-t-0">
-                  <td className="w-14 py-1.5 font-mono text-muted">{rangeText(t)}</td>
+                <tr key={t.id} className={current?.tier === t.id ? "bg-panel-2" : ""}>
+                  <td className="w-14 py-1.5 font-display text-lg whitespace-nowrap">{rangeText(t)}</td>
                   <td className={t.color.split(" ").slice(1).join(" ")}>
-                    {t.icon} {t.title}
-                    <div className="text-[11px] text-muted">{t.hint}</div>
+                    <Ico e={t.icon} /> {t.title}
+                    <div className="text-sm text-muted">{t.hint}</div>
                   </td>
                   <td className="text-right">
                     <button type="button" className="text-muted hover:text-accent" disabled={busy} title="Вытянуть улов этого уровня без броска" onClick={() => void reveal(t.id)}>
-                      🎲
+                      <Ico e="🎲" />
                     </button>
                   </td>
                 </tr>
@@ -371,26 +390,26 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
               </button>
               {current.kind !== "junk" && (
                 <button type="button" className="btn" disabled={busy} onClick={() => void reroll(true)}>
-                  🔄 Другое такое же
+                  <Ico e="🔄" /> Другое такое же
                 </button>
               )}
               {current.tier !== "junk" && (
                 <button type="button" className="btn" disabled={busy} onClick={() => void reroll(false)}>
-                  🎲 Другой вид
+                  <Ico e="🎲" /> Другой вид
                 </button>
               )}
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="заметка к заготовке" className="input min-w-0 flex-1 py-1 text-sm" />
               <button type="button" className="btn" onClick={() => void toStash()}>
-                ⭐ В заготовки
+                <Ico e="⭐" /> В заготовки
               </button>
             </div>
             {matching.length > 0 && (
               <div className="card space-y-1 border-amber-500/40 p-3 text-sm">
-                <div className="text-amber-200">⭐ Есть заготовки этого уровня — можно выдать их вместо случайного улова:</div>
+                <div className="text-amber-200"><Ico e="⭐" /> Есть заготовки этого уровня — можно выдать их вместо случайного улова:</div>
                 {matching.map((s) => (
                   <div key={s.id} className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate">
-                      {kindIcon(s.catch.kind)} {catchTitle(s.catch)}
+                      <Ico e={kindIcon(s.catch.kind)} /> {catchTitle(s.catch)}
                       {s.note && <span className="text-muted"> — {s.note}</span>}
                     </span>
                     <button
@@ -411,9 +430,12 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
           </>
         ) : (
           !busy && (
-            <div className="card p-8 text-center text-sm text-muted">
-              Впишите, что выпало на d20 (и бонус), и нажмите «Тянуть» — чем выше итог, тем круче улов. На крючке может оказаться предмет, свиток, сокровище, зацепка для
-              сюжета или водное существо.
+            <div className="relative isolate grid min-h-[22rem] place-items-center overflow-hidden rounded-[18px] p-5">
+              <Lake />
+              <div className="max-w-md rounded-[18px] bg-[#12060fd9] p-6 text-center">
+                <p className="font-display text-3xl">Поплавок замер</p>
+                <p className="mt-2 text-lg text-muted">Впишите, что выпало на d20, и нажмите «Тянуть». На крючке может оказаться предмет, свиток, сокровище, зацепка для сюжета или водное существо.</p>
+              </div>
             </div>
           )
         )}
@@ -421,7 +443,7 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
         {log.length > 0 && (
           <section className="card p-3">
             <div className="mb-2 flex items-center">
-              <h3 className="font-display text-lg text-accent">Улов сессии</h3>
+              <h3 className="font-display text-lg">Улов сессии</h3>
               <button
                 type="button"
                 className="ml-auto text-xs text-muted hover:text-red-400"
@@ -439,7 +461,7 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
             <ul className="space-y-1 text-sm">
               {log.map((e) => (
                 <li key={e.at} className="flex gap-2">
-                  <span>{kindIcon(e.kind)}</span>
+                  <span><Ico e={kindIcon(e.kind)} /></span>
                   <span className={`min-w-0 flex-1 truncate ${TIER_BY_ID[e.tier]?.color.split(" ").slice(1).join(" ")}`}>{e.title}</span>
                   {e.who && <span className="text-muted">→ {e.who}</span>}
                   <span className="text-xs text-muted">{new Date(e.at).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" })}</span>
@@ -453,12 +475,12 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
       {/* ================= Справа: заготовки ================= */}
       <aside className="card flex max-h-[calc(100dvh-var(--header-h,49px)-2rem)] flex-col overflow-hidden xl:sticky xl:top-[calc(var(--header-h,49px)+1rem)]">
         <div className="space-y-2 border-b border-border p-3">
-          <h3 className="font-display text-lg text-accent">⭐ Заготовки</h3>
+          <h3 className="font-display text-lg"><Ico e="⭐" /> Заготовки</h3>
           <div className="flex gap-1">
             <select value={prepTier} onChange={(e) => setPrepTier(e.target.value as TierId)} className="input min-w-0 flex-1 py-1 text-xs" aria-label="Уровень">
               {TIER_ORDER.map((t) => (
                 <option key={t} value={t}>
-                  {TIER_BY_ID[t].icon} {TIER_BY_ID[t].title}
+                  {TIER_BY_ID[t].title}
                 </option>
               ))}
             </select>
@@ -466,21 +488,21 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
               <option value="">любой</option>
               {CATCH_KINDS.map((k) => (
                 <option key={k.id} value={k.id}>
-                  {k.icon} {k.label}
+                  {k.label}
                 </option>
               ))}
             </select>
             <button type="button" className="btn px-2 py-1 text-xs" disabled={busy} onClick={() => void prepare()} title="Сгенерировать и отложить заранее">
-              🎲
+              <Ico e="🎲" />
             </button>
           </div>
         </div>
         <ul className="flex-1 overflow-y-auto">
-          {stash.length === 0 && <li className="p-4 text-center text-sm text-muted">Пока пусто: откладывайте понравившийся улов или заготовьте кнопкой 🎲</li>}
+          {stash.length === 0 && <li className="p-4 text-center text-sm text-muted">Пока пусто: откладывайте понравившийся улов или заготовьте кнопкой <Ico e="🎲" /></li>}
           {TIER_ORDER.filter((t) => stash.some((s) => s.tier === t)).map((t) => (
             <li key={t}>
               <div className={`border-b border-border bg-panel-2/40 px-3 py-1 text-xs ${TIER_BY_ID[t].color.split(" ").slice(1).join(" ")}`}>
-                {TIER_BY_ID[t].icon} {TIER_BY_ID[t].title}
+                <Ico e={TIER_BY_ID[t].icon} /> {TIER_BY_ID[t].title}
               </div>
               <ul>
                 {stash
@@ -489,7 +511,7 @@ export function FishingTable({ initialStash, party, aiEnabled }: { initialStash:
                     <li key={s.id} className="group border-b border-border px-3 py-2 text-sm">
                       <div className="flex items-center gap-2">
                         <button type="button" className="min-w-0 flex-1 truncate text-left hover:text-accent" onClick={() => setCurrent(s.catch)} title="Показать карточку">
-                          {kindIcon(s.catch.kind)} {catchTitle(s.catch)}
+                          <Ico e={kindIcon(s.catch.kind)} /> {catchTitle(s.catch)}
                         </button>
                         <button type="button" className="text-muted opacity-0 hover:text-red-400 group-hover:opacity-100" onClick={async () => setStash(await removeStash(s.id))} title="Убрать">
                           ✕

@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useTransition } from "react";
 
 /** Подпись «каталог от …» + кнопка перекачать его из Open5e. */
@@ -12,7 +13,7 @@ export function CatalogSync({ count, syncedAt, resync }: { count: number; synced
         {syncedAt && <> · {syncedAt.toLocaleDateString("ru-RU")}</>}
       </span>
       <button type="button" className="hover:text-accent" disabled={pending} onClick={() => start(resync)}>
-        {pending ? "Обновляю…" : "↻ Обновить из Open5e"}
+        {pending ? "Обновляю…" : <><Ico e="↻" /> {"Обновить из Open5e"}</>}
       </button>
     </div>
   );

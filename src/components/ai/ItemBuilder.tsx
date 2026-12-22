@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useMemo, useState } from "react";
 import type { Item } from "@/lib/catalog";
 import { DAMAGE_TYPES, ITEM_CATEGORIES, RARITIES } from "@/lib/catalog/labels";
@@ -29,7 +30,7 @@ export function ItemBuilder({ initial, id }: { initial: Item; id?: number }) {
   const a = it.armor;
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[17rem_minmax(0,1fr)_26rem]">
+    <div className="grid gap-4 xl:grid-cols-[17rem_minmax(0,1fr)_22rem] min-[1700px]:grid-cols-[17rem_minmax(0,1fr)_26rem]">
       {/* Палитра */}
       <aside className="card space-y-4 p-3 xl:sticky xl:top-[calc(var(--header-h,49px)+1rem)] xl:max-h-[calc(100dvh-var(--header-h,49px)-2rem)] xl:overflow-y-auto">
         <TemplatePalette title="Свойства — клик добавляет блок" templates={ITEM_TEMPLATES} onAdd={(t) => setBlocks((b) => [...b, { id: rid(), title: t.title, text: t.text }])} />
@@ -37,7 +38,7 @@ export function ItemBuilder({ initial, id }: { initial: Item; id?: number }) {
 
       {/* Схема предмета */}
       <div className="min-w-0 space-y-4">
-        <section className="card space-y-3 p-4" style={{ borderTop: "3px solid var(--color-accent, #d4a95a)" }}>
+        <section className="card space-y-3 p-4">
           <input value={it.name} onChange={(e) => set({ name: e.target.value })} maxLength={100} placeholder="Название предмета…" className="input w-full py-2 font-display text-2xl" />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Категория">
@@ -66,12 +67,12 @@ export function ItemBuilder({ initial, id }: { initial: Item; id?: number }) {
             <span className="ml-auto flex gap-2">
               {!w && (
                 <button type="button" className="btn px-2 py-1 text-xs" onClick={() => set({ weapon: { damage: "1d8", damageType: "slashing", kind: "martial", properties: [] } })}>
-                  ⚔️ + Оружие
+                  <Ico e="⚔️" /> + Оружие
                 </button>
               )}
               {!a && (
                 <button type="button" className="btn px-2 py-1 text-xs" onClick={() => set({ armor: { ac: "14 + модификатор Ловкости (макс. 2)", category: "medium", stealthDisadvantage: false, strength: null } })}>
-                  🛡️ + Доспех
+                  <Ico e="🛡️" /> + Доспех
                 </button>
               )}
             </span>
@@ -81,7 +82,7 @@ export function ItemBuilder({ initial, id }: { initial: Item; id?: number }) {
         {w && (
           <section className="card space-y-3 p-4" style={{ borderLeft: "4px solid #ef4444", borderRadius: 0 }}>
             <div className="flex items-center">
-              <h3 className="font-display text-lg">⚔️ Оружие</h3>
+              <h3 className="font-display text-lg"><Ico e="⚔️" /> Оружие</h3>
               <button type="button" className="ml-auto text-xs text-muted hover:text-red-400" onClick={() => set({ weapon: null })}>
                 убрать
               </button>
@@ -136,7 +137,7 @@ export function ItemBuilder({ initial, id }: { initial: Item; id?: number }) {
         {a && (
           <section className="card space-y-3 p-4" style={{ borderLeft: "4px solid #38bdf8", borderRadius: 0 }}>
             <div className="flex items-center">
-              <h3 className="font-display text-lg">🛡️ Доспех</h3>
+              <h3 className="font-display text-lg"><Ico e="🛡️" /> Доспех</h3>
               <button type="button" className="ml-auto text-xs text-muted hover:text-red-400" onClick={() => set({ armor: null })}>
                 убрать
               </button>
@@ -161,7 +162,7 @@ export function ItemBuilder({ initial, id }: { initial: Item; id?: number }) {
         )}
 
         <section className="card space-y-2 p-4">
-          <h3 className="font-display text-lg">📜 Свойства и описание</h3>
+          <h3 className="font-display text-lg"><Ico e="📜" /> Свойства и описание</h3>
           <BlockList blocks={blocks} onChange={setBlocks} />
         </section>
       </div>

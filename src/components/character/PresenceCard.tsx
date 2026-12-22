@@ -12,7 +12,7 @@ function themeStyle(name: string | null): CSSProperties {
   if (!t) return {};
   return {
     "--bg": `#${t.bg}`, "--panel": `#${t.panel}`, "--panel-2": `#${t.panel2}`, "--border": `#${t.border}`,
-    "--text": `#${t.text}`, "--muted": `#${t.muted}`, "--accent": `#${t.accent}`,
+    "--text": `#${t.text}`, "--muted": `#${t.muted}`, "--accent": `#${t.accent}`, "--on-accent": `#${t.bg}`, "--well": `#${t.bg}`,
     "--tile-img": t.tile ? `url(${TEXTURE_DIR}${t.tile})` : "none",
     color: `#${t.text}`,
     // Текстура под полупрозрачным цветом карточки, чтобы текст читался.
@@ -20,13 +20,13 @@ function themeStyle(name: string | null): CSSProperties {
   } as CSSProperties;
 }
 
-const OFFLINE: CSSProperties = { borderColor: "#E5484D", boxShadow: "inset 0 0 0 9999px rgba(229,72,77,.12)" };
+const OFFLINE: CSSProperties = { borderColor: "#ff6b5e66" };
 
 /**
  * Карточка героя: бабл «онлайн» (зелёный) / «офлайн» (красный), тема игрока. Офлайн — карточка свёрнута до шапки.
  * Раз в 4 с спрашивает сервер, на связи ли игрок и какая у него тема.
  */
-export function PresenceCard({ id, ageMs, theme, head, foot, children }: { id: number; ageMs: number | null; theme: string | null; head: ReactNode; foot?: ReactNode; children: ReactNode }) {
+export function PresenceCard({ id, ageMs, theme, manual = false, head, foot, children }: { id: number; ageMs: number | null; theme: string | null; manual?: boolean; head: ReactNode; foot?: ReactNode; children: ReactNode }) {
   const [st, setSt] = useState({ ageMs, theme });
   const [open, setOpen] = useState(false);
   const router = useRouter();
@@ -56,24 +56,25 @@ export function PresenceCard({ id, ageMs, theme, head, foot, children }: { id: n
     return () => { closed = true; clearInterval(t); clearTimeout(retry); clearTimeout(wait); ws?.close(); };
   }, [id, router]);
   const online = st.ageMs !== null && st.ageMs < ONLINE_MS;
+  const live = online || (manual && st.ageMs === null);
   const since = st.ageMs === null ? "ещё не подключался" : st.ageMs < 60_000 ? "офлайн" : `офлайн ${Math.round(st.ageMs / 60_000)} мин`;
   return (
-    <div className="card relative p-3" style={{ ...themeStyle(st.theme), ...(online ? {} : OFFLINE) }}>
-      <span
+    <div className="card relative p-4" style={{ ...themeStyle(st.theme), ...(live ? {} : OFFLINE) }}>
+      {!(live && !online) && <span
         title={online ? "онлайн" : since}
-        className="absolute -left-1.5 -top-1.5 h-3.5 w-3.5 rounded-full ring-2 ring-bg"
-        style={{ background: online ? "#3DBB6A" : "#E5484D", boxShadow: `0 0 6px ${online ? "#3DBB6A" : "#E5484D"}` }}
-      />
+        className="absolute right-3.5 top-3.5 z-[1] h-3 w-3 rounded-full"
+        style={{ background: online ? "#4fd1b0" : "#ff6b5e", boxShadow: `0 0 8px ${online ? "#4fd1b0" : "#ff6b5e"}` }}
+      />}
       {/* Движение темы (частицы, мигающие звёзды) поверх карточки */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
         <ThemeFx decor={st.theme ? PLAYER_THEMES[st.theme]?.decor ?? null : null} seed={id} />
       </div>
       {head}
-      {online ? (
+      {live ? (
         children
       ) : (
         <>
-          <button type="button" onClick={() => setOpen(!open)} className="mt-1 text-xs" style={{ color: "#E5484D" }}>
+          <button type="button" onClick={() => setOpen(!open)} className="mt-2 text-sm text-muted hover:text-text">
             {since} · {open ? "свернуть" : "показать последние данные"}
           </button>
           {open && children}

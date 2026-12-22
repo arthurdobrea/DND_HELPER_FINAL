@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { toggleEntry } from "@/app/actions";
@@ -82,12 +83,12 @@ export function SpellPopover({
       }}
     >
       <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-xs">
-        <span className="text-muted">{pinned ? "📌 закреплено" : "наведено — клик закрепит"}</span>
+        <span className="text-muted">{pinned ? <><Ico e="📌" /> {"закреплено"}</> : "наведено — клик закрепит"}</span>
         <span className="flex-1" />
         {card && (
           <>
             <button className="btn px-2 py-1 text-xs" disabled={pending} onClick={toggle}>
-              {pending ? "…" : card.bookmarked ? "✓ В закладках" : "🔖 В закладки мира"}
+              {pending ? "…" : card.bookmarked ? "✓ В закладках" : <><Ico e="🔖" /> {"В закладки мира"}</>}
             </button>
             <Link href={`/spells?open=${encodeURIComponent(spellKey)}`} target="_blank" className="btn px-2 py-1 text-xs" title="Открыть во вкладке «Заклинания»">
               ↗

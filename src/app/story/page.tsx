@@ -1,3 +1,5 @@
+import { PageHead } from "@/components/PageHead";
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { connection } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
@@ -48,7 +50,7 @@ export default async function StoryPage({ searchParams }: PageProps<"/story">) {
     .all()
     .map((r) => ({ id: r.id, sheet: normalizeSheet(JSON.parse(r.data)) }));
   const heroName = new Map(heroRows.map((h) => [h.id, h.sheet.name || "Без имени"]));
-  const heroOptions = heroRows.map((h) => ({ id: h.id, name: h.sheet.name || "Без имени", backstory: h.sheet.backstory.slice(0, 3000) }));
+  const heroOptions = heroRows.map((h) => ({ id: h.id, name: h.sheet.name || "Без имени", role: h.sheet.className, backstory: h.sheet.backstory.slice(0, 3000) }));
 
   const notes = db.select().from(schema.storyNotes).where(eq(schema.storyNotes.worldId, world.id)).orderBy(asc(schema.storyNotes.createdAt)).all();
 
@@ -90,21 +92,17 @@ export default async function StoryPage({ searchParams }: PageProps<"/story">) {
     pinned: n.pinned,
   });
 
-  // Группировка: в общем списке — по героям, затем по видам; у одного героя — по видам.
+  // У одного героя заметки сгруппированы по видам; в общем списке — одна сетка, герой подписан на карточке.
   type Group = { key: string; title: string; notes: typeof shown };
   const groups: Group[] = [];
   const addByKind = (prefix: string, list: typeof shown) => {
     for (const k of STORY_ORDER) {
       const part = list.filter((n) => n.kind === k);
-      if (part.length) groups.push({ key: `${prefix}-${k}`, title: `${STORY_META[k].icon} ${STORY_META[k].label}`, notes: part });
+      if (part.length) groups.push({ key: `${prefix}-${k}`, title: STORY_META[k].label, notes: part });
     }
   };
   if (hero === "all") {
-    const owners: (number | null)[] = [null, ...heroRows.map((h) => h.id)];
-    for (const owner of owners) {
-      const list = shown.filter((n) => n.characterId === owner);
-      if (list.length) groups.push({ key: `h${owner}`, title: owner === null ? "👥 Вся партия" : `🧙 ${heroName.get(owner)}`, notes: list });
-    }
+    if (shown.length) groups.push({ key: "all", title: "", notes: shown });
   } else addByKind("k", shown);
 
   const suggestions = [...new Set(notes.filter((n) => n.kind === "deity" && n.subject).map((n) => n.subject))];
@@ -129,81 +127,55 @@ export default async function StoryPage({ searchParams }: PageProps<"/story">) {
   const heroLink = (value: string) => hrefWith("/story", sp, { h: value === "all" ? null : value });
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 lg:flex-row">
-      {/* ---------- Герои ---------- */}
-      <aside className="w-full shrink-0 space-y-1 lg:sticky lg:top-[calc(var(--header-h,49px)+1rem)] lg:w-64 lg:self-start">
+    <div className="mx-auto w-full max-w-[94rem] p-4 sm:p-6">
+      <PageHead title="Сюжет" sub="Что подкинуть героям и когда. Число у имени: сколько ещё не рассказано или не выдано.">
         <StoryTabs active="notes" />
-        <h1 className="mb-2 font-display text-2xl text-accent">📜 Сюжет героев</h1>
+      </PageHead>
+      <nav aria-label="Герой" className="flex flex-wrap gap-1.5">
         {(
           [
             ["all", "Все герои", null],
-            ["party", "👥 Вся партия", countFor(null)],
+            ["party", "Вся партия", countFor(null)],
             ...heroRows.map((h) => [String(h.id), h.sheet.name || "Без имени", countFor(h.id)] as const),
           ] as const
         ).map(([value, text, c]) => {
-          const active = String(hero) === value;
           const total = c ? c.open : notes.filter(isOpen).length;
           return (
-            <Link
-              key={value}
-              href={heroLink(value)}
-              scroll={false}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${active ? "border-accent bg-panel-2 text-accent" : "border-border bg-panel hover:border-accent"}`}
-            >
-              <span className="min-w-0 flex-1 truncate">{text}</span>
-              {total > 0 && (
-                <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs text-accent" title="К рассказу или выдаче">
-                  {total}
-                </span>
-              )}
+            <Link key={value} href={heroLink(value)} scroll={false} className={`chip ${String(hero) === value ? "chip-on" : ""}`}>
+              {text}
+              {total > 0 && <span className="text-xs opacity-70">{total}</span>}
             </Link>
           );
         })}
-        {heroRows.length === 0 && <p className="text-xs text-muted">Персонажей в мире пока нет — заметки можно вести для всей партии.</p>}
-      </aside>
-
-      {/* ---------- Заметки ---------- */}
-      <section className="min-w-0 flex-1 space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <NewStory aiEnabled={geminiEnabled()} heroes={heroOptions} suggestions={suggestions} characterId={typeof hero === "number" ? hero : null} kind={newKind} />
-          <div className="flex gap-1" role="tablist" aria-label="Статус">
-            {STATUSES.map((s) => (
-              <Link
-                key={s.key}
-                href={hrefWith("/story", sp, { s: s.key === "open" ? null : s.key })}
-                scroll={false}
-                className={`rounded-md px-2.5 py-1 text-sm ${status === s.key ? "bg-panel-2 text-accent" : "text-muted hover:text-text"}`}
-              >
-                {s.label}
-              </Link>
-            ))}
-          </div>
-          <form method="get" className="ml-auto flex gap-1.5">
-            {Object.entries({ h: one(sp.h), k: one(sp.k), s: one(sp.s) }).map(([name, value]) => value && <input key={name} type="hidden" name={name} value={value} />)}
-            <input name="q" defaultValue={one(sp.q)} type="search" placeholder="🔎 Поиск по заметкам" className="input w-56 py-1 text-sm" />
-          </form>
-        </div>
-
+      </nav>
+      <section className="mt-2 space-y-4">
         <div className="flex flex-wrap gap-1.5">
-          <Link href={hrefWith("/story", sp, { k: null })} scroll={false} className={`rounded-md border px-2.5 py-1 text-sm ${!kind ? "border-accent text-accent" : "border-border text-muted hover:text-text"}`}>
+          <Link href={hrefWith("/story", sp, { k: null })} scroll={false} className={`chip ${!kind ? "chip-on" : ""}`}>
             Все виды
           </Link>
           {STORY_ORDER.map((k) => {
             const m = STORY_META[k];
             const on = kind === k;
             return (
-              <Link
-                key={k}
-                href={hrefWith("/story", sp, { k: on ? null : k })}
-                scroll={false}
-                title={m.hint}
-                className="rounded-md border border-border px-2.5 py-1 text-sm text-muted hover:text-text"
-                style={on ? { borderColor: m.color, color: m.color, backgroundColor: `${m.color}1f` } : undefined}
-              >
-                {m.icon} {m.label}
+              <Link key={k} href={hrefWith("/story", sp, { k: on ? null : k })} scroll={false} title={m.hint} className={`chip ${on ? "chip-on" : ""}`}>
+                <span style={on ? undefined : { color: m.color }}><Ico e={m.icon} /></span> {m.label}
               </Link>
             );
           })}
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <NewStory aiEnabled={geminiEnabled()} heroes={heroOptions} suggestions={suggestions} characterId={typeof hero === "number" ? hero : null} kind={newKind} />
+          <div className="seg" role="tablist" aria-label="Статус">
+            {STATUSES.map((s) => (
+              <Link key={s.key} href={hrefWith("/story", sp, { s: s.key === "open" ? null : s.key })} scroll={false} data-on={status === s.key}>
+                {s.label}
+              </Link>
+            ))}
+          </div>
+          <form method="get" className="ml-auto">
+            {Object.entries({ h: one(sp.h), k: one(sp.k), s: one(sp.s) }).map(([name, value]) => value && <input key={name} type="hidden" name={name} value={value} />)}
+            <input name="q" defaultValue={one(sp.q)} type="search" placeholder="Поиск по заметкам" aria-label="Поиск по заметкам" className="input w-64" />
+          </form>
         </div>
 
         {sheet && (
@@ -217,7 +189,7 @@ export default async function StoryPage({ searchParams }: PageProps<"/story">) {
               <dl className="mt-2 space-y-2 text-sm">
                 {sheetFacts.map(([name, text]) => (
                   <div key={name}>
-                    <dt className="text-xs uppercase tracking-wide text-muted">{name}</dt>
+                    <dt className="text-xs text-muted">{name}</dt>
                     <dd className="whitespace-pre-wrap">{text}</dd>
                   </div>
                 ))}
@@ -233,9 +205,9 @@ export default async function StoryPage({ searchParams }: PageProps<"/story">) {
           <div className="card p-6 text-center text-muted">
             {notes.length === 0 ? (
               <>
-                <p className="font-display text-xl text-accent">Здесь будут зацепки, послания божеств и награды</p>
+                <p className="font-display text-xl">Здесь будут зацепки, послания божеств и награды</p>
                 <p className="mt-2 text-sm">
-                  Например: «🪶 Божество · Raven Queen — что сказать герою, когда он помолится, и какой дар выдать». Нажмите «＋ Новая заметка».
+                  Например: «<Ico e="🪶" /> Божество · Raven Queen — что сказать герою, когда он помолится, и какой дар выдать». Нажмите «＋ Новая заметка».
                 </p>
               </>
             ) : (
@@ -245,13 +217,13 @@ export default async function StoryPage({ searchParams }: PageProps<"/story">) {
         )}
 
         {groups.map((g) => (
-          <div key={g.key} className="space-y-2">
-            <h2 className="text-xs font-medium uppercase tracking-wide text-muted">
-              {g.title} · {g.notes.length}
-            </h2>
+          <div key={g.key}>
+            {g.title && <h2 className="mb-2 font-display text-xl">{g.title}</h2>}
+            <div className="grid items-start gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr))]">
             {g.notes.map((n) => (
-              <StoryCard key={`${n.id}-${n.told}-${n.pinned}-${n.boonGiven}`} note={toCard(n)} heroes={heroOptions} suggestions={suggestions} showHero={false} aiEnabled={geminiEnabled()} />
+              <StoryCard key={`${n.id}-${n.told}-${n.pinned}-${n.boonGiven}`} note={toCard(n)} heroes={heroOptions} suggestions={suggestions} showHero={hero === "all"} aiEnabled={geminiEnabled()} />
             ))}
+            </div>
           </div>
         ))}
       </section>

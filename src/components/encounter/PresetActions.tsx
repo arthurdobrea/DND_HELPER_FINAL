@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deletePreset, savePreset, startBattleFromMonsters } from "@/app/actions";
@@ -19,7 +20,7 @@ export function PresetRowActions({ id, name, picks, active }: { id: number; name
         title="Начать бой с этим пресетом (текущий бой в трекере будет заменён)"
         onClick={() => confirm(`Начать бой с пресетом «${name}»? Текущий бой в трекере будет заменён.`) && start(() => startBattleFromMonsters(picks))}
       >
-        🛡️
+        <Ico e="🛡️" />
       </button>
       <button
         type="button"
@@ -51,7 +52,7 @@ export function SavePresetButton({ picks, defaultName }: { picks: Pick[]; defaul
   if (!open) {
     return (
       <button type="button" className="btn" onClick={() => setOpen(true)} title="Запомнить этот набор монстров, чтобы использовать в будущих столкновениях">
-        💾 Сохранить как пресет
+        <Ico e="💾" /> Сохранить как пресет
       </button>
     );
   }

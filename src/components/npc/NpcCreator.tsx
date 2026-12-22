@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useEffect, useState, useTransition } from "react";
 import { createNpc } from "@/app/actions";
 import { MONSTER_TYPES } from "@/lib/catalog/labels";
@@ -59,13 +60,13 @@ export function NpcCreator() {
     });
   }
 
-  const label = "mb-1 block text-xs uppercase tracking-wide text-muted";
+  const label = "mb-1 block text-sm text-muted";
 
   return (
     <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       {/* ---------- Что знает мастер ---------- */}
       <section className="card space-y-3 p-4">
-        <h2 className="font-display text-lg text-accent">1. Кто это</h2>
+        <h2 className="font-display text-lg">1. Кто это</h2>
         <label className="block">
           <span className={label}>Имя</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder={chosen ? `Например: ${chosen.name}` : "Например: Старый Грегор"} className="input w-full" autoFocus />
@@ -98,7 +99,7 @@ export function NpcCreator() {
 
         {error && <p className="text-sm text-red-400">{error}</p>}
         <button className="btn btn-primary w-full py-2.5 text-base" disabled={!chosen || pending}>
-          {pending ? "Собираю лист… (перевод статблока может занять до минуты)" : "🎭 Создать NPC"}
+          {pending ? "Собираю лист… (перевод статблока может занять до минуты)" : <><Ico e="🎭" /> {"Создать NPC"}</>}
         </button>
         <p className="text-xs text-muted">
           Лист собирается из статблока: характеристики, КД, хиты, спасброски, навыки, атаки, особенности и действия. Потом всё можно править как в обычном листе.
@@ -107,8 +108,8 @@ export function NpcCreator() {
 
       {/* ---------- Поиск по бестиарию ---------- */}
       <section className="card flex min-h-0 flex-col gap-3 p-4">
-        <h2 className="font-display text-lg text-accent">2. Выберите существо</h2>
-        <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="🔎 Поиск по названию: bandit, priest, wolf…" className="input w-full" />
+        <h2 className="font-display text-lg">2. Выберите существо</h2>
+        <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Поиск по названию: bandit, priest, wolf…" className="input w-full" />
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <select value={type} onChange={(e) => setType(e.target.value)} className="input py-1" aria-label="Тип существа">
             <option value="">Любой тип</option>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useState, type ReactNode } from "react";
@@ -44,7 +45,7 @@ export function PageEntryViewer({
             )}
             <span className="ml-auto" />
             <button className={`btn ${showNotes ? "border-accent" : ""}`} onClick={() => setShowNotes((v) => !v)}>
-              📝 Заметки
+              <Ico e="📝" /> Заметки
             </button>
             <Link href={`/books/${bookId}?page=${page}`} className="btn">
               Открыть книгу

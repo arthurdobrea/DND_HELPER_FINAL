@@ -1,8 +1,11 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { clearBattle, rollBattleLoot, saveBattle, syncBattleHp } from "@/app/actions";
+import { clearBattle, loadBattle, rollBattleLoot, saveBattle, syncBattleHp } from "@/app/actions";
+import { Modal } from "@/components/Modal";
+import { HpBar, PageHead, hpColor } from "@/components/PageHead";
 import { GiveItemMenu } from "@/components/character/GiveItem";
 import type { HeroPick } from "@/lib/heroes";
 import { MONSTER_TYPES, RARITIES, RARITY_COLORS, label } from "@/lib/catalog/labels";
@@ -31,204 +34,167 @@ export type PartyEntry = { id: number; name: string; sub: string; ac: number; hp
 
 type Hit = { key: string; name: string; type: string; typeLabel: string; cr: number; crLabel: string; hp: number; ac: number; dex: number; source: string; starred?: boolean };
 
-const SIZES_KEY = "dnd-helper:battle-card-widths:v1";
-
 const CR_STEPS = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)];
 const crText = (v: number) => (v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
 
 const d20 = () => 1 + Math.floor(Math.random() * 20);
 
-// ---------- Строка боя ----------
+// ---------- Порядок ходов ----------
 
-function HpControl({ c, onHp }: { c: Combatant; onHp: (hp: number) => void }) {
-  const [amount, setAmount] = useState("");
-  const n = Math.max(0, Math.floor(Number(amount) || 0));
+const KIND_ICON = { hero: "person", npc: "mask", monster: "claw" } as const;
+
+/** Строка порядка ходов. Тот, кто ходит, залит бирюзовым; выбранный (открыт в центре) подсвечен. */
+function OrderRow({ c, active, selected, onSelect }: { c: Combatant; active: boolean; selected: boolean; onSelect: () => void }) {
+  const down = isDown(c);
+  const ally = sideOf(c) === "ally";
   const pct = Math.max(0, Math.min(100, (Math.max(0, c.hp) / c.hpMax) * 100));
-  const color = pct > 50 ? "#34d399" : pct > 25 ? "#fbbf24" : "#f87171";
-  const apply = (sign: -1 | 1) => {
-    if (n === 0) return;
-    onHp(Math.max(0, Math.min(c.hpMax, c.hp + sign * n)));
-    setAmount("");
-  };
+  const state = down ? (c.kind === "monster" ? "повержен" : "без сознания") : c.conditions.join(", ") || c.note || (ally ? "союзник" : "враг");
   return (
-    <div className="w-full">
-      <div className="flex items-baseline gap-1.5">
-        <span className="font-display text-3xl leading-none" style={{ color }}>
-          {Math.max(0, c.hp)}
+    <li>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={active ? "step" : undefined}
+        aria-pressed={selected}
+        className={`grid w-full grid-cols-[2.6rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[13px] px-3 py-2.5 text-left transition-colors ${
+          active ? "bg-accent text-on-accent" : selected ? "bg-panel-2" : "bg-panel hover:bg-panel-2/70"
+        } ${selected && active ? "ring-2 ring-text" : ""} ${down ? "opacity-55" : ""}`}
+      >
+        <span className="text-center font-display text-[1.7rem] leading-none">{c.init ?? "—"}</span>
+        <span className="min-w-0 leading-tight">
+          <b className={`block truncate ${down ? "line-through" : ""}`}>{c.name}</b>
+          <span className={`flex items-center gap-1.5 text-sm ${active ? "text-on-accent/80" : "text-muted"}`}>
+            <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: ally ? "#6fb6ff" : "#ff6b5e", outline: active ? "2px solid #04231b" : undefined }} />
+            <span className="truncate">{state}</span>
+          </span>
         </span>
-        <span className="text-sm text-muted">/ {c.hpMax}</span>
-        <button type="button" className="ml-auto text-xs text-muted hover:text-text" onClick={() => onHp(c.hpMax)} title="Восстановить все хиты">
-          макс
-        </button>
-      </div>
-      <div className="mt-1 h-2 overflow-hidden rounded bg-panel-2">
-        <div className="h-full transition-all" style={{ width: `${pct}%`, backgroundColor: color }} />
-      </div>
-      <div className="mt-1.5 flex gap-1">
-        <button type="button" className="btn h-8 w-9 !p-0 text-lg text-red-300" onClick={() => apply(-1)} aria-label="Нанести урон" title="Нанести урон">
-          −
-        </button>
-        <input
-          value={amount}
-          onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
-          onKeyDown={(e) => e.key === "Enter" && apply(-1)}
-          inputMode="numeric"
-          placeholder="урон"
-          className="input h-8 min-w-0 flex-1 px-2 py-0 text-center"
-          aria-label="Величина урона или лечения"
-        />
-        <button type="button" className="btn h-8 w-9 !p-0 text-lg text-emerald-300" onClick={() => apply(1)} aria-label="Лечить" title="Вылечить">
-          +
-        </button>
-      </div>
-    </div>
+        <span className="font-bold">
+          {Math.max(0, c.hp)}
+          <span className={`font-normal ${active ? "text-on-accent/80" : "text-muted"}`}> / {c.hpMax}</span>
+        </span>
+        <span className={`col-start-2 col-end-4 h-1.5 overflow-hidden rounded-full ${active ? "bg-on-accent/20" : "bg-white/10"}`}>
+          <span className="block h-full rounded-full transition-[width]" style={{ width: `${pct}%`, backgroundColor: active ? "#04231b" : hpColor(pct) }} />
+        </span>
+      </button>
+    </li>
   );
 }
 
-function Row({
+// ---------- Выбранный участник ----------
+
+function Focus({
   c,
-  active,
   onChange,
   onRemove,
   onDuplicate,
-  width,
-  onWidth,
-  selected,
-  onOpen,
 }: {
   c: Combatant;
-  active: boolean;
-  width?: number;
-  onWidth: (w: number) => void;
-  selected: boolean;
-  onOpen: () => void;
   onChange: (patch: Partial<Combatant>) => void;
   onRemove: () => void;
   onDuplicate: () => void;
 }) {
-  const down = isDown(c);
-  const link = c.kind === "monster" ? monsterHref(c.refKey) : c.kind === "npc" ? `/npcs/${c.sheetId}` : `/characters/${c.sheetId}`;
-  const icon = c.kind === "hero" ? "🧙" : c.kind === "npc" ? "🎭" : "👹";
-  const startW = useRef(0);
+  const [amount, setAmount] = useState("");
+  const n = Math.max(0, Math.floor(Number(amount) || 0));
   const ally = sideOf(c) === "ally";
-
-  // Ширину меняют нативным ресайзом (уголок карточки); сохраняем только то, что изменил пользователь, а не адаптивную подгонку.
-  function onPointerDown(e: React.PointerEvent<HTMLLIElement>) {
-    const el = e.currentTarget;
-    startW.current = el.offsetWidth;
-    window.addEventListener(
-      "pointerup",
-      () => {
-        const w = el.offsetWidth;
-        if (Math.abs(w - startW.current) >= 3) onWidth(w);
-      },
-      { once: true },
-    );
-  }
+  const pct = Math.max(0, Math.min(100, (Math.max(0, c.hp) / c.hpMax) * 100));
+  const sheet = c.kind === "npc" ? `/npcs/${c.sheetId}` : c.kind === "hero" ? `/characters/${c.sheetId}` : null;
+  const apply = (sign: -1 | 1) => {
+    if (n === 0) return;
+    onChange({ hp: Math.max(0, Math.min(c.hpMax, c.hp + sign * n)) });
+    setAmount("");
+  };
   return (
-    <li
-      onPointerDown={onPointerDown}
-      style={width ? { width, maxWidth: "100%" } : undefined}
-      className={`min-w-[15rem] resize-x overflow-hidden rounded-2xl border p-3 transition ${
-        ally ? "border-sky-500/40 bg-sky-500/15" : "border-red-500/40 bg-red-500/15"
-      } ${
-        width ? "" : "w-full sm:w-[calc(50%-0.375rem)] lg:w-[calc(33.333%-0.5rem)] min-[1400px]:w-[calc(25%-0.5625rem)]"
-      } ${active ? "ring-2 ring-accent shadow-lg shadow-accent/20" : selected ? "ring-1 ring-accent/60" : ""} ${down ? "opacity-70" : ""}`}
-    >
-      <div className="flex flex-col gap-2.5">
-        <div className="flex items-center gap-2">
-          <div className="flex w-14 shrink-0 flex-col items-center">
+    <section className="card p-4 sm:p-5" aria-label={`Участник: ${c.name}`}>
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="mr-auto min-w-0">
+          <h2 className="flex items-center gap-2.5 font-display text-[1.8rem] leading-tight">
+            <Ico n={KIND_ICON[c.kind]} size={26} className={ally ? "text-[#6fb6ff]" : "text-blood"} />
+            <span className="min-w-0 break-words">{c.name}</span>
+          </h2>
+          <p className="text-muted">
+            КД <b className="text-text">{c.ac}</b>
+            {c.kind !== "hero" && c.type && `, ${label(MONSTER_TYPES, c.type).toLowerCase()}`}
+            {c.kind === "monster" && `, CR ${c.cr < 1 && c.cr > 0 ? `1/${Math.round(1 / c.cr)}` : c.cr}`}
+          </p>
+        </div>
+        {sheet && (
+          <Link href={sheet} target="_blank" className="btn">
+            <Ico n="file" /> Лист
+          </Link>
+        )}
+        <button type="button" className="btn btn-ghost" onClick={onDuplicate} title="Добавить ещё одного такого же">
+          Копия
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => onChange({ side: ally ? "enemy" : "ally" })}>
+          {ally ? "Во враги" : "В союзники"}
+        </button>
+        <button type="button" className="btn btn-ghost btn-danger" onClick={onRemove} title="Убрать из боя">
+          Убрать
+        </button>
+      </div>
+
+      <div className="mt-3 flex items-end gap-3">
+        <span className="font-display text-6xl leading-none" style={{ color: hpColor(pct) }}>
+          {Math.max(0, c.hp)}
+        </span>
+        <span className="pb-1 text-lg text-muted">из {c.hpMax} хитов</span>
+        <label className="ml-auto flex items-center gap-2 pb-0.5 text-sm text-muted">
+          Инициатива
           <input
             value={c.init ?? ""}
             onChange={(e) => onChange({ init: e.target.value.trim() === "" || isNaN(Number(e.target.value)) ? null : Math.round(Number(e.target.value)) })}
             inputMode="numeric"
             placeholder="—"
-            className="input h-11 w-14 px-1 py-0 text-center font-display text-2xl"
-            aria-label={`Инициатива: ${c.name}`}
+            className="input h-11 w-16 px-1 py-0 text-center font-display text-xl text-text"
           />
-          <span className="mt-0.5 text-[10px] uppercase tracking-wide text-muted">иниц.</span>
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              {active && <span className="text-accent">▶</span>}
-              <span>{icon}</span>
-              {c.kind === "monster" ? (
-                <button type="button" onClick={onOpen} title="Показать описание монстра" className={`text-left font-display text-lg leading-tight hover:text-accent ${down ? "line-through" : ""}`}>
-                  {c.name}
-                </button>
-              ) : (
-                <Link href={link} target="_blank" className={`font-display text-lg leading-tight hover:text-accent ${down ? "line-through" : ""}`}>
-                  {c.name}
-                </Link>
-              )}
-            </div>
-            {down && <span className="mt-0.5 inline-block rounded bg-red-500/20 px-1.5 py-0.5 text-xs text-red-300">{c.kind === "monster" ? "☠ повержен" : "без сознания"}</span>}
-            <div className="mt-0.5 text-xs text-muted">
-              КД <b className="text-text">{c.ac}</b>
-              {c.kind !== "hero" && c.type && ` · ${label(MONSTER_TYPES, c.type)}`}
-              {c.kind === "monster" && ` · CR ${c.cr < 1 && c.cr > 0 ? `1/${Math.round(1 / c.cr)}` : c.cr}`}
-            </div>
-          </div>
-
-          <div className="flex shrink-0 flex-col gap-1 self-start">
-            <button
-              type="button"
-              className="text-muted hover:text-text"
-              onClick={() => onChange({ side: ally ? "enemy" : "ally" })}
-              title={ally ? "Сделать врагом (переместить вниз)" : "Сделать союзником (переместить вверх)"}
-            >
-              ⇅
-            </button>
-            <button type="button" className="text-muted hover:text-text" onClick={onDuplicate} title="Добавить ещё одного такого же">
-              ⧉
-            </button>
-            <button type="button" className="text-muted hover:text-red-400" onClick={onRemove} title="Убрать из боя">
-              ✕
-            </button>
-          </div>
-        </div>
-
-        <HpControl c={c} onHp={(hp) => onChange({ hp })} />
-
-        <div>
-
-          <div className="mt-2 flex flex-wrap items-center gap-1">
-            {c.conditions.map((x) => (
-              <button
-                key={x}
-                type="button"
-                onClick={() => onChange({ conditions: c.conditions.filter((y) => y !== x) })}
-                title="Снять состояние"
-                className="rounded-full border border-amber-400/50 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-200 hover:bg-amber-500/25"
-              >
-                {x} ✕
-              </button>
-            ))}
-            <select
-              value=""
-              onChange={(e) => e.target.value && onChange({ conditions: [...c.conditions, e.target.value] })}
-              className="rounded border border-border bg-panel-2 px-1 py-0.5 text-[11px] text-muted"
-              aria-label="Добавить состояние"
-            >
-              <option value="">＋ состояние</option>
-              {CONDITIONS.filter((x) => !c.conditions.includes(x)).map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </select>
-          </div>
-          <input
-            value={c.note}
-            onChange={(e) => onChange({ note: e.target.value })}
-            placeholder="заметка (позиция, эффект…)"
-            maxLength={300}
-            className="mt-2 w-full rounded border border-border bg-bg/40 px-2 py-1 text-xs"
-          />
-        </div>
+        </label>
       </div>
-    </li>
+      <HpBar hp={Math.max(0, c.hp)} max={c.hpMax} className="mt-3" />
+
+      <div className="mt-4 grid grid-cols-[1fr_minmax(5rem,8rem)_1fr] gap-2">
+        <button type="button" className="btn min-h-12 bg-blood text-base text-[#2b0503]" onClick={() => apply(-1)} disabled={n === 0}>
+          Урон
+        </button>
+        <input
+          value={amount}
+          onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
+          onKeyDown={(e) => e.key === "Enter" && apply(e.shiftKey ? 1 : -1)}
+          inputMode="numeric"
+          placeholder="0"
+          className="input min-h-12 text-center text-2xl font-extrabold"
+          aria-label="Сколько хитов. Enter наносит урон, Shift+Enter лечит"
+        />
+        <button type="button" className="btn btn-primary min-h-12 text-base" onClick={() => apply(1)} disabled={n === 0}>
+          Лечение
+        </button>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {[1, 5, 10, 15, 20, 30].map((x) => (
+          <button key={x} type="button" className={`chip ${n === x ? "chip-on" : ""}`} onClick={() => setAmount(String(x))}>
+            {x}
+          </button>
+        ))}
+        <button type="button" className="chip" onClick={() => onChange({ hp: c.hpMax })}>
+          все хиты
+        </button>
+      </div>
+
+      <h3 className="mt-5 mb-2 font-display text-lg">Состояния</h3>
+      <div className="flex flex-wrap gap-1.5">
+        {CONDITIONS.map((x) => {
+          const on = c.conditions.includes(x);
+          return (
+            <button key={x} type="button" aria-pressed={on} className={`chip ${on ? "chip-on" : ""}`} onClick={() => onChange({ conditions: on ? c.conditions.filter((y) => y !== x) : [...c.conditions, x] })}>
+              {x}
+            </button>
+          );
+        })}
+      </div>
+      <label className="mt-4 block">
+        <span className="mb-1 block text-sm text-muted">Заметка</span>
+        <input value={c.note} onChange={(e) => onChange({ note: e.target.value })} placeholder="Позиция, эффект, сколько раундов" maxLength={300} className="input w-full" />
+      </label>
+    </section>
   );
 }
 
@@ -239,7 +205,7 @@ const monsterHref = (key: string) => (key.startsWith("forge:") ? `/ai-forge?open
 
 type Detail = { key: string; entry?: RawMonster; error?: boolean };
 
-function MonsterDetail({ monsterKey, onClose }: { monsterKey: string; onClose: () => void }) {
+function MonsterDetail({ monsterKey }: { monsterKey: string }) {
   const [res, setRes] = useState<Detail | null>(null);
 
   useEffect(() => {
@@ -254,32 +220,22 @@ function MonsterDetail({ monsterKey, onClose }: { monsterKey: string; onClose: (
   }, [monsterKey]);
 
   const cur = res?.key === monsterKey ? res : null;
+  if (!cur) return <p className="card p-6 text-center text-muted">Загружаю статблок…</p>;
+  if (cur.error || !cur.entry) return <p className="card p-6 text-center text-muted">Статблок не найден: возможно, существо удалили.</p>;
   return (
-    <div className="card min-w-0 flex-1 basis-[28rem] p-3">
-      <div className="mb-2 flex items-center gap-2">
-        <h2 className="font-display text-lg text-accent">📖 Описание монстра</h2>
-        <Link href={monsterHref(monsterKey)} target="_blank" className="ml-auto text-xs text-muted hover:text-text">
-          {monsterKey.startsWith("forge:") ? "открыть в Кузнице ↗" : "открыть в каталоге ↗"}
-        </Link>
-        <button type="button" className="text-muted hover:text-text" onClick={onClose} aria-label="Закрыть описание" title="Закрыть">
-          ✕
-        </button>
-      </div>
-      <div className="max-h-[70vh] overflow-y-auto pr-1">
-        {!cur ? (
-          <p className="p-4 text-center text-sm text-muted">Загружаю…</p>
-        ) : cur.error || !cur.entry ? (
-          <p className="p-4 text-center text-sm text-red-400">Не удалось загрузить описание.</p>
-        ) : (
-          <div className="space-y-3">
-            <StatBlock m={cur.entry} />
-            {cur.entry.desc && (
-              <details className="card p-3 text-sm">
-                <summary className="cursor-pointer text-muted">Описание / лор</summary>
-                <div className="mt-2 whitespace-pre-line">{cur.entry.desc.replace(/\\n/g, "\n")}</div>
-              </details>
-            )}
-          </div>
+    <div className="space-y-2">
+      <StatBlock m={cur.entry} />
+      <div className="flex flex-wrap items-start gap-3 text-sm">
+        {cur.entry.desc && (
+          <details className="card min-w-0 flex-1 p-3">
+            <summary className="text-muted">Описание и лор</summary>
+            <div className="mt-2 text-base whitespace-pre-line">{cur.entry.desc.replace(/\\n/g, "\n")}</div>
+          </details>
+        )}
+        {!monsterKey.startsWith("custom:") && (
+          <Link href={monsterHref(monsterKey)} target="_blank" className="py-2 text-accent hover:underline">
+            {monsterKey.startsWith("forge:") ? "Открыть в Кузнице" : "Открыть в каталоге"}
+          </Link>
         )}
       </div>
     </div>
@@ -350,24 +306,24 @@ function AddPanel({
   });
 
   const tabBtn = (key: typeof tab, text: string) => (
-    <button type="button" onClick={() => setTab(key)} className={`rounded-md px-3 py-1 text-sm ${tab === key ? "bg-panel-2 text-accent" : "text-muted hover:text-text"}`}>
+    <button type="button" onClick={() => setTab(key)} data-on={tab === key} className="!px-2">
       {text}
     </button>
   );
 
   return (
-    <div className="card space-y-3 p-3">
-      <div className="flex flex-wrap items-center gap-1">
-        {tabBtn("bestiary", "👹 Бестиарий")}
-        {tabBtn("forge", "🔮 Кузница")}
-        {tabBtn("heroes", `🧙 Герои мира (${heroes.length})`)}
-        {tabBtn("npcs", `🎭 NPC (${npcs.length})`)}
+    <div className="space-y-3">
+      <div className="seg flex-wrap">
+        {tabBtn("bestiary", "Бестиарий")}
+        {tabBtn("forge", "Кузница")}
+        {tabBtn("heroes", `Герои (${heroes.length})`)}
+        {tabBtn("npcs", `NPC (${npcs.length})`)}
       </div>
 
       {(tab === "bestiary" || tab === "forge") && (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder={tab === "forge" ? "🔎 Найти среди созданных в Кузнице" : "🔎 Найти монстра: goblin, wolf, mage…"} className="input min-w-0 flex-1 py-1.5 text-sm" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder={tab === "forge" ? "Найти среди созданных в Кузнице" : "Найти монстра: goblin, wolf, mage…"} className="input min-w-0 flex-1 py-1.5 text-sm" />
             <label className="flex items-center gap-1.5 text-sm text-muted">
               Сколько:
               <input value={count} onChange={(e) => setCount(Math.min(20, Math.max(1, Math.floor(Number(e.target.value) || 1))))} inputMode="numeric" className="input w-14 py-1 text-center" />
@@ -420,16 +376,16 @@ function AddPanel({
               </button>
             )}
           </div>
-          <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+          <ul className="max-h-[45vh] overflow-y-auto">
             {shown.map((h) => (
               <li key={h.key}>
-                <button type="button" onClick={() => onAdd(Array.from({ length: count }, () => monsterFrom(h)))} className="flex w-full items-center gap-3 px-3 py-1.5 text-left text-sm hover:bg-panel-2">
-                  <span className="w-12 shrink-0 text-center font-mono text-xs text-muted">CR {h.crLabel}</span>
+                <button type="button" onClick={() => onAdd(Array.from({ length: count }, () => monsterFrom(h)))} className="row-link">
+                  <span className="w-10 shrink-0 text-center font-display text-xl">{h.crLabel}</span>
                   <span className="min-w-0 flex-1 truncate">
                     {h.starred && <span className="text-accent">★ </span>}
                     {h.name} <span className="text-xs text-muted">· {h.typeLabel} · КД {h.ac} · хиты {h.hp}</span>
                   </span>
-                  <span className="text-accent">＋{count > 1 ? ` ×${count}` : ""}</span>
+                  <span className="text-lg font-bold text-accent">＋{count > 1 ? ` ×${count}` : ""}</span>
                 </button>
               </li>
             ))}
@@ -458,13 +414,13 @@ function AddPanel({
               ＋ Добавить всю партию ({heroes.length})
             </button>
           )}
-          <ul className="divide-y divide-border rounded-lg border border-border">
+          <ul className="max-h-[45vh] overflow-y-auto">
             {heroes.map((h) => (
               <li key={h.id}>
-                <button type="button" onClick={() => onAdd([partyFrom(h, "hero")])} className="flex w-full items-center gap-3 px-3 py-1.5 text-left text-sm hover:bg-panel-2">
+                <button type="button" onClick={() => onAdd([partyFrom(h, "hero")])} className="row-link">
                   <span className="flex-1 truncate">{h.name} <span className="text-xs text-muted">· {h.sub}</span></span>
                   <span className="text-xs text-muted">КД {h.ac} · {h.hp}/{h.hpMax}</span>
-                  <span className="text-accent">＋</span>
+                  <span className="text-lg font-bold text-accent">＋</span>
                 </button>
               </li>
             ))}
@@ -473,14 +429,14 @@ function AddPanel({
       )}
 
       {tab === "npcs" && (
-        <ul className="divide-y divide-border rounded-lg border border-border">
+        <ul className="max-h-[45vh] overflow-y-auto">
           {npcs.length === 0 && <li className="p-3 text-sm text-muted">Пока нет NPC — создайте во вкладке «NPC».</li>}
           {npcs.map((n) => (
             <li key={n.id}>
-              <button type="button" onClick={() => onAdd([partyFrom(n, "npc")])} className="flex w-full items-center gap-3 px-3 py-1.5 text-left text-sm hover:bg-panel-2">
+              <button type="button" onClick={() => onAdd([partyFrom(n, "npc")])} className="row-link">
                 <span className="flex-1 truncate">{n.name} <span className="text-xs text-muted">· {n.sub}</span></span>
                 <span className="text-xs text-muted">КД {n.ac} · {n.hp}/{n.hpMax}</span>
-                <span className="text-accent">＋</span>
+                <span className="text-lg font-bold text-accent">＋</span>
               </button>
             </li>
           ))}
@@ -500,32 +456,25 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef(initial);
   const dirty = useRef(false);
-  const [open, setOpen] = useState<{ id: string; key: string } | null>(null);
-  const [addOpen, setAddOpen] = useState<boolean | null>(null);
-  const [sizes, setSizes] = useState<Record<string, number>>({});
+  const [picked, setPicked] = useState<string | null>(null);
+  const focusRef = useRef<HTMLDivElement>(null);
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(0);
 
-  // Ширины карточек хранятся в браузере и переживают перезагрузку и редеплой.
+  // Ход могли передать с другой страницы, а браузер — показать сохранённую копию этой: сверяемся с сервером.
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(SIZES_KEY);
-      if (raw) {
-        const v = JSON.parse(raw) as Record<string, number>;
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage доступен только на клиенте
-        if (v && typeof v === "object") setSizes(v);
-      }
-    } catch {}
+    let stale = false;
+    loadBattle()
+      .then((b) => {
+        if (stale || dirty.current || JSON.stringify(b) === JSON.stringify(latest.current)) return;
+        latest.current = b;
+        setBattle(b);
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
   }, []);
-
-  function setWidth(id: string, w: number) {
-    setSizes((s) => {
-      const alive = new Set(latest.current.combatants.map((c) => c.id));
-      const next = Object.fromEntries(Object.entries({ ...s, [id]: w }).filter(([k]) => alive.has(k)));
-      try {
-        localStorage.setItem(SIZES_KEY, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-  }
 
   function flush() {
     clearTimeout(timer.current);
@@ -577,11 +526,14 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
     });
   }
 
-  const showAdd = addOpen ?? battle.combatants.length === 0;
   const list = ordered(battle.combatants);
-  const allies = list.filter((c) => sideOf(c) === "ally");
-  const enemies = list.filter((c) => sideOf(c) === "enemy");
   const active = list.find((c) => c.id === battle.activeId);
+  // В центре — выбранный участник; пока никого не выбрали, тот, чей ход.
+  const focus = list.find((c) => c.id === picked) ?? active ?? list[0];
+  const step = () => {
+    setPicked(null);
+    update(nextTurn);
+  };
   const fallen = battle.combatants.filter((c) => c.kind === "monster" && isDown(c));
   const heroCount = battle.combatants.filter((c) => c.kind === "hero").length;
   const xp = fallen.reduce((n, c) => n + xpForCr(c.cr), 0);
@@ -603,114 +555,133 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
     });
   }
 
+  const modal = adding && (
+    <Modal title="Добавить в бой" onClose={() => setAdding(false)}>
+      <div className="mb-3 flex items-center gap-3">
+        <h2 className="font-display text-2xl">Добавить в бой</h2>
+        {added > 0 && <span className="text-accent">добавлено: {added}</span>}
+        <button type="button" className="btn ml-auto" onClick={() => setAdding(false)}>
+          Готово
+        </button>
+      </div>
+      <AddPanel
+        heroes={heroes}
+        npcs={npcs}
+        onAdd={(items) => {
+          add(items);
+          setAdded((n) => n + items.length);
+        }}
+      />
+    </Modal>
+  );
+  const openAdd = () => {
+    setAdded(0);
+    setAdding(true);
+  };
+
+  if (list.length === 0)
+    return (
+      <div className="mx-auto w-full max-w-[94rem] p-4 sm:p-6">
+        <PageHead title="Бой" sub="Пока никого. Соберите участников сами или возьмите готовое столкновение." />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-primary min-h-11 px-4" onClick={openAdd}>
+            <Ico n="plus" /> Добавить участников
+          </button>
+          <Link href="/encounters" className="btn min-h-11 px-4">
+            <Ico n="cross" /> К столкновениям
+          </Link>
+        </div>
+        {modal}
+      </div>
+    );
+
   return (
-    <div className="mx-auto grid w-full max-w-[2000px] gap-4 p-4 min-[1900px]:grid-cols-[minmax(0,1fr)_340px]">
-      <section className="min-w-0 space-y-4">
-        {/* ---------- Управление ---------- */}
-        <div className="card sticky top-[var(--header-h,49px)] z-10 flex flex-wrap items-center gap-2 p-3">
-          <h1 className="mr-2 font-display text-2xl text-accent">🛡️ Бой</h1>
-          {battle.started ? (
-            <>
-              <span className="rounded-md bg-panel-2 px-3 py-1 font-display text-lg">Раунд {battle.round}</span>
-              {active && <span className="text-sm text-muted">ходит: <b className="text-accent">{active.name}</b></span>}
-              <button type="button" className="btn btn-primary px-4 py-2" onClick={() => update(nextTurn)}>
-                Следующий ход ▶
-              </button>
-            </>
-          ) : (
-            <button type="button" className="btn btn-primary px-4 py-2" disabled={battle.combatants.length === 0} onClick={() => update((b) => startBattle(rollInitiative(b, "monsters")))}>
-              ▶ Начать бой
-            </button>
-          )}
-          <button type="button" className="btn" onClick={() => update((b) => rollInitiative(b, "monsters"))} title="Бросить d20 + ловкость тем монстрам и NPC, у кого инициативы ещё нет">
-            🎲 Монстрам
+    <div className="mx-auto w-full max-w-[110rem] p-4 sm:p-6">
+      <PageHead
+        title="Бой"
+        sub={
+          <>
+            {battle.started ? `Раунд ${battle.round}${active ? `, ходит ${active.name}` : ""}. ` : "Бой ещё не начат. "}
+            Врагов на ногах: {list.filter((c) => sideOf(c) === "enemy" && !isDown(c)).length}. <span className="text-sm">{saved ? "Сохранено" : "Сохраняю…"}</span>
+          </>
+        }
+      >
+        <button type="button" className="btn min-h-11" onClick={openAdd}>
+          <Ico n="plus" /> Добавить
+        </button>
+        <button type="button" className="btn min-h-11" onClick={() => update((b) => rollInitiative(b, "monsters"))} title="Бросить d20 + ловкость тем монстрам и NPC, у кого инициативы ещё нет">
+          <Ico n="dice" /> Монстрам
+        </button>
+        <button type="button" className="btn min-h-11" onClick={() => update((b) => rollInitiative(b, "all"))} title="Перебросить инициативу всем, включая героев">
+          <Ico n="dice" /> Всем
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-danger min-h-11"
+          disabled={pending}
+          onClick={() =>
+            confirm("Закончить бой и очистить трекер?") &&
+            start(async () => {
+              await clearBattle();
+              latest.current = { started: false, round: 1, activeId: null, combatants: [] };
+              setBattle(latest.current);
+              dirty.current = false;
+            })
+          }
+        >
+          Закончить
+        </button>
+        {battle.started ? (
+          <button type="button" className="btn btn-primary min-h-11 px-5 text-base" onClick={step}>
+            Следующий ход
           </button>
-          <button type="button" className="btn" onClick={() => update((b) => rollInitiative(b, "all"))} title="Перебросить инициативу всем, включая героев">
-            🎲 Всем
-          </button>
-          <span className="ml-auto text-xs text-muted">{saved ? "✓ сохранено" : "сохраняю…"}</span>
-          <button
-            type="button"
-            className="btn btn-danger"
-            disabled={pending}
-            onClick={() =>
-              confirm("Закончить бой и очистить трекер?") &&
-              start(async () => {
-                await clearBattle();
-                latest.current = { started: false, round: 1, activeId: null, combatants: [] };
-                setBattle(latest.current);
-                dirty.current = false;
-              })
-            }
-          >
-            Закончить бой
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="w-full max-w-[24rem] space-y-2">
-            <button type="button" className="btn" onClick={() => setAddOpen(!showAdd)}>
-              {showAdd ? "▾" : "▸"} Добавить в бой (монстры, Кузница, герои, NPC)
-            </button>
-            {showAdd && <AddPanel heroes={heroes} npcs={npcs} onAdd={add} />}
-          </div>
-          {open && <MonsterDetail monsterKey={open.key} onClose={() => setOpen(null)} />}
-        </div>
-
-        {/* ---------- Порядок ходов ---------- */}
-        {list.length === 0 ? (
-          <div className="card p-8 text-center text-muted">
-            <p className="font-display text-xl text-accent">Бой пуст</p>
-            <p className="mt-2 text-sm">Добавьте монстров из бестиария или Кузницы и героев выше или начните бой из страницы «Столкновения».</p>
-          </div>
         ) : (
-          <div className="space-y-5">
-            {(
-              [
-                ["ally", "🔵 Союзники", allies, "Здесь герои, NPC и союзные монстры. Кнопка ⇅ на карточке переносит существо к врагам."],
-                ["enemy", "🔴 Враги", enemies, "Врагов нет. Кнопка ⇅ на карточке переносит существо сюда."],
-              ] as const
-            ).map(([side, title, items, empty]) => (
-              <div
-                key={side}
-                className={`rounded-2xl border p-3 ${side === "ally" ? "border-sky-500/30 bg-sky-500/5" : "border-red-500/30 bg-red-500/5"}`}
-              >
-                <h2 className={`mb-2 font-display text-lg ${side === "ally" ? "text-sky-300" : "text-red-300"}`}>
-                  {title} <span className="text-sm text-muted">({items.length})</span>
-                </h2>
-                {items.length === 0 ? (
-                  <p className="px-1 py-3 text-sm text-muted">{empty}</p>
-                ) : (
-                  <ul className="flex flex-wrap items-start gap-3">
-                    {items.map((c) => (
-                      <Row
-                        key={c.id}
-                        c={c}
-                        active={battle.started && c.id === battle.activeId}
-                        width={sizes[c.id]}
-                        onWidth={(w) => setWidth(c.id, w)}
-                        selected={open?.id === c.id}
-                        onOpen={() => setOpen({ id: c.id, key: c.refKey })}
-                        onChange={(p) => ("hp" in p && typeof p.hp === "number" ? setHp(c, p.hp) : patch(c.id, p))}
-                        onRemove={() => confirm(`Убрать «${c.name}» из боя?`) && update((b) => ({ ...b, combatants: b.combatants.filter((x) => x.id !== c.id), activeId: b.activeId === c.id ? null : b.activeId }))}
-                        onDuplicate={() => add([{ ...c, init: null, loot: null, hp: c.hpMax, conditions: [], note: "" }])}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </div>
+          <button type="button" className="btn btn-primary min-h-11 px-5 text-base" onClick={() => update((b) => startBattle(rollInitiative(b, "monsters")))}>
+            Начать бой
+          </button>
         )}
-      </section>
+      </PageHead>
+
+      <div className="grid items-start gap-4 md:grid-cols-[minmax(17rem,4fr)_minmax(0,7fr)] xl:grid-cols-[minmax(18rem,4fr)_minmax(0,7fr)_minmax(15rem,3fr)]">
+        <ol className="space-y-1.5" aria-label="Порядок ходов">
+          {list.map((c) => (
+            <OrderRow key={c.id} c={c} active={battle.started && c.id === battle.activeId} selected={focus?.id === c.id} onSelect={() => {
+                setPicked(c.id);
+                // На телефоне карточка участника ниже списка: показываем её сразу
+                if (window.innerWidth < 768) requestAnimationFrame(() => focusRef.current?.scrollIntoView({ block: "start" }));
+              }} />
+          ))}
+        </ol>
+
+        <div ref={focusRef} className="min-w-0 scroll-mt-20 space-y-4">
+          {focus && (
+            <>
+              <Focus
+                key={focus.id}
+                c={focus}
+                onChange={(p) => ("hp" in p && typeof p.hp === "number" ? setHp(focus, p.hp) : patch(focus.id, p))}
+                onRemove={() => {
+                  if (!confirm(`Убрать «${focus.name}» из боя?`)) return;
+                  setPicked(null);
+                  // Уходит тот, чей ход: ход сразу переходит дальше, а не пропадает.
+                  update((b) => {
+                    const next = b.started && b.activeId === focus.id ? nextTurn(b) : b;
+                    return { ...next, combatants: next.combatants.filter((x) => x.id !== focus.id), activeId: next.activeId === focus.id ? null : next.activeId };
+                  });
+                }}
+                onDuplicate={() => add([{ ...focus, name: focus.name.replace(/ \d+$/, ""), init: null, loot: null, hp: focus.hpMax, conditions: [], note: "" }])}
+              />
+              {focus.kind !== "hero" && focus.refKey && <MonsterDetail monsterKey={focus.refKey} />}
+            </>
+          )}
+        </div>
 
       {/* ---------- Добыча и опыт ---------- */}
-      <aside className="grid content-start gap-3 sm:grid-cols-2 lg:grid-cols-3 min-[1400px]:grid-cols-4 min-[1900px]:block min-[1900px]:space-y-3 min-[1900px]:sticky min-[1900px]:top-[calc(var(--header-h,49px)+1rem)] min-[1900px]:max-h-[calc(100dvh-var(--header-h,49px)-2rem)] min-[1900px]:self-start min-[1900px]:overflow-y-auto">
-        <div className="card p-3">
-          <h2 className="font-display text-lg text-accent">💰 Добыча и опыт</h2>
-          <p className="mt-1 text-xs text-muted">Когда хиты монстра падают до 0, с него выпадает добыча: монеты, вещь из каталога и трофеи.</p>
+        <aside className="grid content-start gap-3 md:col-span-2 md:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
+        <div className="card p-4">
+          <h2 className="font-display text-xl">Добыча и опыт</h2>
           {fallen.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">Пока никто не повержен{monstersAlive > 0 ? ` (врагов в бою: ${monstersAlive})` : ""}.</p>
+            <p className="mt-3 text-sm text-muted">Появится, когда упадёт первый враг: монеты, вещь из каталога и трофеи{monstersAlive > 0 ? ` (на ногах: ${monstersAlive})` : ""}.</p>
           ) : (
             <div className="mt-3 space-y-2 text-sm">
               <p>
@@ -731,23 +702,23 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
         {fallen.map((c) => (
           <div key={c.id} className="card p-3">
             <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate font-display text-base">☠ {c.name}</span>
+              <span className="min-w-0 flex-1 truncate font-display text-base"><Ico e="☠" /> {c.name}</span>
               <button
                 type="button"
                 className="btn px-2 py-0.5 text-xs"
                 title="Выбросить добычу заново"
                 onClick={() => rollBattleLoot(c.cr, c.type).then((loot) => update((b) => ({ ...b, combatants: b.combatants.map((x) => (x.id === c.id ? { ...x, loot } : x)) })))}
               >
-                🎲
+                <Ico e="🎲" />
               </button>
             </div>
             {c.loot ? (
               <ul className="mt-2 space-y-1 text-sm">
-                <li>🪙 {coinsText(c.loot.coins)}</li>
+                <li><Ico e="🪙" /> {coinsText(c.loot.coins)}</li>
                 {c.loot.items.map((i, idx) => (
                   <li key={`${i.key}-${idx}`}>
                     <Link href={`/items?open=${encodeURIComponent(i.key)}`} target="_blank" className={`hover:underline ${i.rarity ? RARITY_COLORS[i.rarity] : ""}`}>
-                      🎁 {i.name}
+                      <Ico e="🎁" /> {i.name}
                     </Link>
                     <span className="text-xs text-muted">
                       {i.rarity ? ` · ${label(RARITIES, i.rarity).toLowerCase()}` : ""}
@@ -759,7 +730,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
                       <GiveItemMenu
                         itemKey={i.key}
                         heroes={appHeroes}
-                        label="🎁"
+                        label="Отдать"
                         onGiven={(h) => update((b) => ({ ...b, combatants: b.combatants.map((x) => (x.id === c.id && x.loot ? { ...x, loot: { ...x.loot, items: x.loot.items.map((y, n) => (n === idx ? { ...y, givenTo: h.name } : y)) } } : x)) }))}
                       />
                     )}
@@ -767,7 +738,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
                 ))}
                 {c.loot.trophies.map((t) => (
                   <li key={t} className="text-muted">
-                    🦴 {t}
+                    <Ico e="🦴" /> {t}
                   </li>
                 ))}
                 {c.loot.items.length === 0 && c.loot.trophies.length === 0 && <li className="text-xs text-muted">Только монеты.</li>}
@@ -790,10 +761,12 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
               })
             }
           >
-            💾 Хиты героев — в листы
+            <Ico e="💾" /> Хиты героев — в листы
           </button>
         )}
       </aside>
+      </div>
+      {modal}
     </div>
   );
 }

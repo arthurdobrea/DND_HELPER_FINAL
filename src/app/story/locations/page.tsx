@@ -1,3 +1,4 @@
+import { PageHead } from "@/components/PageHead";
 import { connection } from "next/server";
 import { asc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -48,10 +49,10 @@ export default async function LocationsPage({ searchParams }: PageProps<"/story/
 
   const wanted = typeof loc === "string" && /^\d+$/.test(loc) ? Number(loc) : null;
   return (
-    <div className="mx-auto w-full max-w-7xl p-4">
-      <div className="max-w-xs">
+    <div className="mx-auto w-full max-w-[94rem] p-4 sm:p-6">
+      <PageHead title="Сюжет" sub="Где партия сейчас, где была и куда идёт. Всё сохраняется само.">
         <StoryTabs active="locations" />
-      </div>
+      </PageHead>
       <LocationWorkspace initialLocations={locations} characters={characters} initialSelectedId={locations.some((l) => l.id === wanted) ? wanted : (locations.find((l) => l.status === "current") ?? locations[0])?.id ?? null} />
     </div>
   );

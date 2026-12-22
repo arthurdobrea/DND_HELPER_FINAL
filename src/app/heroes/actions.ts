@@ -20,4 +20,5 @@ export async function passWorldTime(form: FormData) {
     .all();
   for (const pc of pcs) notifyHero(pc.id);
   revalidatePath("/heroes");
+  revalidatePath("/table");
 }

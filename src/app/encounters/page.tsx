@@ -1,3 +1,5 @@
+import { PageHead } from "@/components/PageHead";
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { connection } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
@@ -40,10 +42,33 @@ function Chip({
   return (
     <label className="cursor-pointer" title={title}>
       <input type={type} name={name} value={value} defaultChecked={checked} className="peer sr-only" />
-      <span className="block rounded-md border border-border bg-panel-2 px-2 py-1 text-sm text-muted transition hover:text-text peer-checked:border-accent peer-checked:bg-accent/15 peer-checked:text-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+      <span className="chip peer-checked:border-text peer-checked:bg-text peer-checked:font-bold peer-checked:text-bg peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
         {children}
       </span>
     </label>
+  );
+}
+
+/** Шкала: где скорректированный опыт врагов стоит относительно порогов партии. */
+function Budget({ value, thresholds }: { value: number; thresholds: number[] }) {
+  const top = Math.max(thresholds[3] * 1.35, value * 1.05, 1);
+  const pct = (n: number) => `${(n / top) * 100}%`;
+  return (
+    <div>
+      <div className="relative h-9">
+        <b className="absolute -translate-x-1/2 text-center leading-tight" style={{ left: `clamp(1.5rem, ${pct(value)}, calc(100% - 1.5rem))` }}>
+          {value.toLocaleString("ru-RU")}
+          <i className="mx-auto mt-0.5 block h-0 w-0 border-x-[7px] border-t-[7px] border-x-transparent border-t-text" />
+        </b>
+      </div>
+      <div className="flex h-4 overflow-hidden rounded-full">
+        <i style={{ width: pct(thresholds[0]) }} className="bg-white/15" />
+        {DIFFICULTIES.map((d, i) => (
+          <i key={d.key} style={{ width: i < 3 ? pct(thresholds[i + 1] - thresholds[i]) : undefined, flex: i === 3 ? 1 : undefined, backgroundColor: d.color }} />
+        ))}
+      </div>
+      <p className="mt-2 text-sm text-muted">Пороги партии: {DIFFICULTIES.map((d, i) => `${d.label.toLowerCase()} ${thresholds[i].toLocaleString("ru-RU")}`).join(", ")}.</p>
+    </div>
   );
 }
 
@@ -125,7 +150,7 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
   let shown: Shown | null = null;
   if (result) {
     shown = {
-      title: boss ? "👑 Босс-файт" : "Столкновение",
+      title: boss ? "Босс и свита" : "Столкновение",
       groups: result.groups,
       totalXp: result.totalXp,
       adjustedXp: result.adjustedXp,
@@ -141,7 +166,7 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
     const adjustedXp = levels.length ? Math.round(totalXp * multiplier(monsters, levels.length)) : totalXp;
     const lost = current.groups.length - groups.length;
     shown = {
-      title: `📚 ${current.name}`,
+      title: current.name,
       groups,
       totalXp,
       adjustedXp,
@@ -174,48 +199,20 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
   const diff = shown?.difficulty ? DIFFICULTIES.find((x) => x.key === shown.difficulty) : undefined;
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 lg:flex-row">
+    <div className="mx-auto w-full max-w-[94rem] p-4 sm:p-6">
+      <PageHead title="Столкновения" sub="Сила считается по правилам Руководства мастера: опыт врагов против бюджета партии.">
+        <Link href="/encounters?build=1" className="btn" title="Собрать набор монстров вручную"><Ico n="plus" /> Собрать вручную</Link>
+      </PageHead>
+      <div className="flex flex-col gap-4 lg:flex-row">
       {/* ---------- Настройки ---------- */}
-      <div className="w-full shrink-0 space-y-4 lg:sticky lg:top-[calc(var(--header-h,49px)+1rem)] lg:max-h-[calc(100dvh-var(--header-h,49px)-2rem)] lg:w-80 lg:self-start lg:overflow-y-auto lg:pr-1">
-      <section className="card space-y-2 p-3">
-        <div className="flex items-center gap-2">
-          <h2 className="mr-auto text-xs uppercase tracking-wide text-muted">📚 Пресеты · {presets.length}</h2>
-          <Link href="/encounters?build=1" className="btn px-2 py-1 text-xs" title="Собрать набор монстров вручную">
-            ＋ Новый
-          </Link>
-        </div>
-        {presets.length === 0 ? (
-          <p className="text-xs text-muted">Сохраняйте понравившиеся наборы монстров: кнопка «💾 Сохранить как пресет» под результатом или «＋ Новый» для ручной сборки.</p>
-        ) : (
-          <ul className="space-y-1">
-            {presets.map((p) => {
-              const total = p.groups.reduce((n, g) => n + g.count, 0);
-              const active = current?.id === p.id;
-              return (
-                <li key={p.id} className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 ${active ? "border-accent bg-panel-2" : "border-border hover:border-accent"}`}>
-                  <Link href={`/encounters?preset=${p.id}`} className="min-w-0 flex-1">
-                    <span className={`block truncate text-sm ${active ? "text-accent" : ""}`}>{p.name}</span>
-                    <span className="block truncate text-[11px] text-muted">
-                      {total} монстров: {p.groups.map((g) => `${g.count}× ${g.name}`).join(", ")}
-                    </span>
-                  </Link>
-                  <PresetRowActions id={p.id} name={p.name} picks={p.groups.map((g) => ({ key: g.key, count: g.count }))} active={active} />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
+      <div className="w-full shrink-0 space-y-4 lg:w-[23rem]">
       <form method="get" className="space-y-4">
         <input type="hidden" name="go" value="1" />
         <input type="hidden" name="seed" defaultValue={String(sp.seed ?? "1")} />
         {lang === "en" && <input type="hidden" name="lang" value="en" />}
 
-        <h1 className="font-display text-2xl text-accent">⚔️ Столкновения</h1>
-
-        <section className="card space-y-2 p-3">
-          <h2 className="text-xs uppercase tracking-wide text-muted">Партия мира «{world.name}»</h2>
+        <section className="card space-y-2.5 p-4">
+          <h2 className="font-display text-xl">Партия</h2>
           {heroes.length === 0 && (
             <p className="text-sm text-muted">В мире нет персонажей — добавьте героев вручную ниже или создайте их во вкладке «Персонажи».</p>
           )}
@@ -235,9 +232,9 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
           </div>
         </section>
 
-        <section className="card space-y-2 p-3">
-          <h2 className="text-xs uppercase tracking-wide text-muted">Сложность</h2>
-          <div className="grid grid-cols-2 gap-1.5">
+        <section className="card space-y-2.5 p-4">
+          <h2 className="font-display text-xl">Сложность</h2>
+          <div className="flex flex-wrap gap-1.5">
             {DIFFICULTIES.map((d) => (
               <Chip key={d.key} type="radio" name="d" value={d.key} checked={difficulty === d.key} title={d.hint}>
                 {d.label}
@@ -250,21 +247,22 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
               {boss && " (босс — всегда выше среднего уровня)"}. Врагов: {enemyRange(levels.length)[0]}–{enemyRange(levels.length)[1]}
             </p>
           )}
-          <label className="mt-1 flex cursor-pointer items-start gap-2 rounded-md border border-border bg-panel-2 p-2 text-sm">
+          <label className="mt-1 flex cursor-pointer items-start gap-2.5 rounded-xl bg-white/5 p-3 text-sm">
             <input type="checkbox" name="boss" value="1" defaultChecked={boss} className="mt-0.5 accent-[var(--accent)]" />
             <span>
-              <b className="text-accent">👑 Босс-файт</b>
+              <b className="text-base"><Ico e="👑" /> Босс и свита</b>
               <span className="block text-xs text-muted">Один сильный враг (CR выше среднего уровня героев, чаще легендарный) и несколько приспешников послабее</span>
             </span>
           </label>
         </section>
 
-        <section className="card space-y-2 p-3">
-          <h2 className="text-xs uppercase tracking-wide text-muted">Кто нападает (можно несколько; пусто — любые)</h2>
+        <section className="card space-y-2.5 p-4">
+          <h2 className="font-display text-xl">Кто нападает</h2>
           <div className="flex flex-wrap gap-1.5">
+            {/* Ничего не выбрано — подходят любые враги */}
             {ENCOUNTER_TYPES.map((t) => (
               <Chip key={t.key} name="t" value={t.key} checked={typeKeys.has(t.key)}>
-                {t.icon} {t.label}
+                <Ico e={t.icon} /> {t.label}
               </Chip>
             ))}
           </div>
@@ -280,8 +278,33 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
           )}
         </section>
 
-        <RerollButton label={go ? "🎲 Сгенерировать заново" : "🎲 Сгенерировать"} />
+        <RerollButton label={go ? "Собрать заново" : "Собрать столкновение"} />
       </form>
+      <section className="card space-y-2 p-4">
+        <h2 className="font-display text-xl">Сохранённые</h2>
+        {presets.length === 0 ? (
+          <p className="text-xs text-muted">Сохраняйте понравившиеся наборы монстров: кнопка под результатом или «Собрать вручную» вверху.</p>
+        ) : (
+          <ul className="space-y-1">
+            {presets.map((p) => {
+              const total = p.groups.reduce((n, g) => n + g.count, 0);
+              const active = current?.id === p.id;
+              return (
+                <li key={p.id} className={`flex items-center gap-1 rounded-xl px-2.5 py-2 ${active ? "bg-panel-2" : "hover:bg-white/5"}`}>
+                  <Link href={`/encounters?preset=${p.id}`} className="min-w-0 flex-1">
+                    <span className={`block truncate text-sm ${active ? "text-accent" : ""}`}>{p.name}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {total} монстров: {p.groups.map((g) => `${g.count}× ${g.name}`).join(", ")}
+                    </span>
+                  </Link>
+                  <PresetRowActions id={p.id} name={p.name} picks={p.groups.map((g) => ({ key: g.key, count: g.count }))} active={active} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       </div>
 
       {/* ---------- Результат ---------- */}
@@ -301,7 +324,7 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
 
         {!go && !current && !building && (
           <div className="card p-6 text-center text-muted">
-            <p className="font-display text-xl text-accent">Выберите настройки слева и нажмите «Сгенерировать»</p>
+            <p className="font-display text-xl">Выберите настройки слева и нажмите «Сгенерировать»</p>
             <p className="mt-2 text-sm">
               Сила столкновения считается по правилам DMG: бюджет опыта по уровням героев, множитель за число врагов. Понравившийся набор монстров можно сохранить как пресет.
             </p>
@@ -313,7 +336,7 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
           <>
             <div className="card space-y-3 p-4">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="font-display text-2xl text-accent">{shown.title}</h2>
+                <h2 className="font-display text-2xl">{shown.title}</h2>
                 {shown.difficulty && (
                   <span
                     className="rounded-full px-3 py-0.5 text-sm font-medium"
@@ -332,28 +355,29 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
                   )}
                 </span>
               </div>
+              {levels.length > 0 && <Budget value={shown.adjustedXp} thresholds={th} />}
               {!shown.generated && levels.length > 0 && (
                 <p className="text-xs text-muted">
                   Сложность посчитана для {levels.length} {levels.length === 1 ? "героя" : "героев"} партии (ур. {[...levels].sort((a, b) => a - b).join(", ")}).
                 </p>
               )}
 
-              <ul className="divide-y divide-border">
+              <ul className="space-y-1.5">
                 {shown.groups.map((g) => (
-                  <li key={g.monster.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                    <span className="w-12 shrink-0 font-display text-2xl text-accent">{g.count}×</span>
+                  <li key={g.monster.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-white/[.035] px-3.5 py-2.5">
+                    <span className="w-14 shrink-0 font-display text-3xl text-accent">{g.count}×</span>
                     <span className="min-w-0 flex-1">
                       <Link href={`/monsters?open=${encodeURIComponent(g.monster.key)}`} target="_blank" className="font-display text-lg hover:text-accent">
                         {g.monster.name}
                       </Link>
                       {shown.generated && boss && g.count === 1 && g.monster.key === shown.groups[0].monster.key && (
-                        <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-xs font-bold text-bg">БОСС</span>
+                        <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-xs font-bold text-on-accent">БОСС</span>
                       )}
                       <span className="block text-xs text-muted">
                         {label(MONSTER_TYPES, g.monster.type)} · CR {g.monster.crLabel} · КД {g.monster.ac} · хиты {g.monster.hp} · {g.xp} опыта · {g.monster.source}
                       </span>
                     </span>
-                    <span className="w-44 shrink-0">
+                    <span className="shrink-0">
                       <PinButton pinned={pinned.has(g.monster.key)} toggle={toggleEntry.bind(null, "monster", g.monster.key)} />
                     </span>
                   </li>
@@ -362,7 +386,7 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
 
               {shown.notes.map((n) => (
                 <p key={n} className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-sm text-amber-300">
-                  ⚠ {n}
+                  <Ico e="⚠" /> {n}
                 </p>
               ))}
 
@@ -379,18 +403,13 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
                 ) : (
                   current && (
                     <Link href={`/encounters?preset=${current.id}&edit=1`} className="btn">
-                      ✏️ Править состав
+                      <Ico e="✏️" /> Править состав
                     </Link>
                   )
                 )}
               </div>
 
-              {shown.generated && (
-                <p className="text-xs text-muted">
-                  Порог для {levels.length} героев (ур. {[...levels].sort((a, b) => a - b).join(", ")}): лёгкий {th[0]} · средний {th[1]} · тяжёлый {th[2]} · смертельный {th[3]}. Подобрано из{" "}
-                  {poolSize} монстров.
-                </p>
-              )}
+              {shown.generated && <p className="text-sm text-muted">Подобрано из {poolSize} монстров.</p>}
             </div>
 
             {cards.length > 0 && (
@@ -413,6 +432,7 @@ export default async function EncountersPage({ searchParams }: PageProps<"/encou
           </>
         )}
       </section>
+      </div>
     </div>
   );
 }

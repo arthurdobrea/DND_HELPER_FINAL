@@ -1,3 +1,4 @@
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { asc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -36,15 +37,15 @@ export function CharacterLocations({ characterId }: { characterId: number }) {
   return (
     <details className="mx-auto mt-3 w-full max-w-3xl px-4" open>
       <summary className="cursor-pointer text-sm text-muted hover:text-accent">
-        🗺️ В сюжете: локаций {inLocations.length}, событий {events.length}
+        <Ico e="🗺️" /> В сюжете: локаций {inLocations.length}, событий {events.length}
       </summary>
       <div className="card mt-2 space-y-2 p-3 text-sm">
         {inLocations.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs uppercase tracking-wide text-muted">Находится в</span>
+            <span className="text-xs text-muted">Находится в</span>
             {inLocations.map((l) => (
               <Link key={l.id} href={`/story/locations?loc=${l.id}`} className="rounded-full border border-border px-2.5 py-0.5 hover:border-accent hover:text-accent">
-                📍 {l.name}
+                <Ico e="📍" /> {l.name}
               </Link>
             ))}
           </div>
@@ -54,7 +55,7 @@ export function CharacterLocations({ characterId }: { characterId: number }) {
             {events.map((e) => (
               <li key={e.id}>
                 <Link href={`/story/locations?loc=${e.locationId}#event-${e.id}`} className="hover:text-accent">
-                  {e.happened ? "✅" : "🕓"} {e.title || "Без названия"} <span className="text-xs text-muted">· {e.locationName}</span>
+                  {e.happened ? <Ico e="✅" /> : <Ico e="🕓" />} {e.title || "Без названия"} <span className="text-xs text-muted">· {e.locationName}</span>
                 </Link>
               </li>
             ))}

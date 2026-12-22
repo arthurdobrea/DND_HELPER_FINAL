@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { translateSegments, type TranslateResult } from "@/app/actions";
@@ -108,7 +109,7 @@ export function AutoTranslate({ texts, label = "Перевожу на русск
   if (error) {
     return (
       <div className="flex items-center gap-2 rounded-md border border-red-900 bg-red-950/40 px-3 py-2 text-sm text-red-300">
-        <span className="flex-1">⚠ Не удалось перевести: {error}</span>
+        <span className="flex-1"><Ico e="⚠" /> Не удалось перевести: {error}</span>
         <button className="btn px-2 py-1 text-xs" onClick={() => window.location.reload()}>
           Обновить
         </button>

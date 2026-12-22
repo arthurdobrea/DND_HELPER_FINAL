@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useMemo, useState } from "react";
 import type { Spell } from "@/lib/catalog";
 import { CASTING_TIMES, CLASSES, CONDITIONS, DAMAGE_TYPES, SCHOOLS } from "@/lib/catalog/labels";
@@ -28,7 +29,7 @@ export function SpellBuilder({ initial, id }: { initial: Spell; id?: number }) {
   const input = "input w-full py-1 text-sm";
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[17rem_minmax(0,1fr)_26rem]">
+    <div className="grid gap-4 xl:grid-cols-[17rem_minmax(0,1fr)_22rem] min-[1700px]:grid-cols-[17rem_minmax(0,1fr)_26rem]">
       {/* Палитра */}
       <aside className="card space-y-4 p-3 xl:sticky xl:top-[calc(var(--header-h,49px)+1rem)] xl:max-h-[calc(100dvh-var(--header-h,49px)-2rem)] xl:overflow-y-auto">
         <TemplatePalette
@@ -36,14 +37,14 @@ export function SpellBuilder({ initial, id }: { initial: Spell; id?: number }) {
           templates={SPELL_TEMPLATES}
           onAdd={(t) => setBlocks((b) => [...b, { id: rid(), title: t.title, text: fill(t.text, { single: rec.single, multi: rec.multi, dmg: dmgWord }) }])}
         />
-        <p className="text-[11px] text-muted">
+        <p className="text-xs text-muted">
           Урон в шаблонах берётся по таблице DMG для {s.level ? `${s.level} круга` : "заговора"}: {rec.single} по одной цели, {rec.multi} по области. Тип — первый выбранный тип урона.
         </p>
       </aside>
 
       {/* Схема заклинания */}
       <div className="min-w-0 space-y-4">
-        <section className="card space-y-3 p-4" style={{ borderTop: "3px solid var(--color-accent, #d4a95a)" }}>
+        <section className="card space-y-3 p-4">
           <input value={s.name} onChange={(e) => set({ name: e.target.value })} maxLength={100} placeholder="Название заклинания…" className="input w-full py-2 font-display text-2xl" />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Круг">
@@ -100,7 +101,7 @@ export function SpellBuilder({ initial, id }: { initial: Spell; id?: number }) {
         </section>
 
         <section className="card space-y-3 p-4" style={{ borderLeft: "4px solid #a855f7", borderRadius: 0 }}>
-          <h3 className="font-display text-lg">⚙️ Механика</h3>
+          <h3 className="font-display text-lg"><Ico e="⚙️" /> Механика</h3>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Спасбросок">
               <select value={s.save} onChange={(e) => set({ save: e.target.value })} className={input}>
@@ -136,7 +137,7 @@ export function SpellBuilder({ initial, id }: { initial: Spell; id?: number }) {
         </section>
 
         <section className="card space-y-2 p-4">
-          <h3 className="font-display text-lg">📜 Эффекты и описание</h3>
+          <h3 className="font-display text-lg"><Ico e="📜" /> Эффекты и описание</h3>
           <BlockList blocks={blocks} onChange={setBlocks} />
         </section>
 

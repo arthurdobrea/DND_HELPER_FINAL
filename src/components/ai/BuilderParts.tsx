@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -62,12 +63,12 @@ export function BlockList({ blocks, onChange, selected, onSelect }: { blocks: Te
 export function TemplatePalette({ templates, onAdd, title }: { templates: Template[]; onAdd: (t: Template) => void; title: string }) {
   return (
     <div className="space-y-1">
-      <div className="mb-1 text-xs uppercase tracking-wide text-muted">{title}</div>
+      <div className="mb-1 text-xs text-muted">{title}</div>
       {templates.map((t) => (
         <button key={t.id} type="button" onClick={() => onAdd(t)} className="block w-full rounded-md border border-border bg-panel px-2 py-1.5 text-left text-sm hover:border-accent" title="Добавить блок">
-          <span className="mr-1">{t.icon}</span>
+          <span className="mr-1"><Ico e={t.icon} /></span>
           {t.title || t.hint}
-          {t.title && <span className="block text-[11px] text-muted">{t.hint}</span>}
+          {t.title && <span className="block text-xs text-muted">{t.hint}</span>}
         </button>
       ))}
     </div>
@@ -103,7 +104,7 @@ export function SaveBar({ id, entity }: { id?: number; entity: AiEntity }) {
   return (
     <div className="space-y-2">
       <button type="button" className="btn btn-primary w-full py-2.5 text-base" disabled={busy} onClick={() => void save(false)}>
-        {busy ? "Сохраняю…" : "💾 Сохранить в Кузницу"}
+        {busy ? "Сохраняю…" : <><Ico e="💾" /> {"Сохранить в Кузницу"}</>}
       </button>
       {id && (
         <button type="button" className="btn w-full text-sm" disabled={busy} onClick={() => void save(true)}>

@@ -1,12 +1,13 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createStoryNote, generateDeityNote, generateStoryText, updateStoryNote } from "@/app/actions";
 import type { StoryKind } from "@/lib/db/schema";
 import { STORY_LIMITS, STORY_META, STORY_ORDER, type StoryInput } from "@/lib/story";
 
 /** Герой для выбора в форме; backstory — предыстория из листа (для подсказок ИИ). */
-export type HeroOption = { id: number; name: string; backstory?: string };
+export type HeroOption = { id: number; name: string; backstory?: string; role?: string };
 
 /** Форма заметки: создание (без id) или правка (с id). Подписи полей зависят от вида заметки. */
 export function StoryForm({
@@ -141,7 +142,7 @@ ${ai.text}`);
     setAi(null);
   }
 
-  const label = "mb-1 block text-xs uppercase tracking-wide text-muted";
+  const label = "mb-1 block text-sm text-muted";
 
   return (
     <form onSubmit={submit} className="space-y-3 rounded-xl border border-accent/50 bg-panel p-3">
@@ -160,7 +161,7 @@ ${ai.text}`);
               className="rounded-md border border-border px-2.5 py-1 text-sm transition"
               style={on ? { borderColor: m.color, color: m.color, backgroundColor: `${m.color}1f` } : undefined}
             >
-              {m.icon} {m.label}
+              <Ico e={m.icon} /> {m.label}
             </button>
           );
         })}
@@ -239,7 +240,7 @@ ${ai.text}`);
               className="mt-0.5 accent-[var(--accent)]"
             />
             <span>
-              📖 <b>Использовать предысторию героя как основу</b>
+              <Ico e="📖" /> <b>Использовать предысторию героя как основу</b>
               <span className="block text-xs text-muted">
                 {!heroStory
                   ? "В листе этого героя нет предыстории — заполните её во вкладке «Персонажи»."
@@ -262,7 +263,7 @@ ${ai.text}`);
         <div className="space-y-2 rounded-lg border border-violet-400/50 bg-violet-500/10 p-2">
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="btn btn-primary px-3 py-1.5 text-sm" disabled={deityBusy || aiBusy} onClick={() => fillDeity()}>
-              {deityBusy ? "Ищу и пишу… (до минуты)" : "✨ Заполнить / дополнить по божеству"}
+              {deityBusy ? "Ищу и пишу… (до минуты)" : <><Ico e="✨" /> {"Заполнить / дополнить по божеству"}</>}
             </button>
             <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
               <input type="checkbox" checked={searchWeb} onChange={(e) => setSearchWeb(e.target.checked)} className="accent-[var(--accent)]" />
@@ -275,7 +276,7 @@ ${ai.text}`);
           {deityInfo && (
             <div className="rounded-md border border-border bg-bg/60 p-2 text-sm">
               <p>
-                <span className="text-muted">📚 Откуда сведения:</span> {deityInfo.source || "ИИ не указал источник — считайте это черновиком и проверьте."}
+                <span className="text-muted"><Ico e="📚" /> Откуда сведения:</span> {deityInfo.source || "ИИ не указал источник — считайте это черновиком и проверьте."}
               </p>
               {!deityInfo.searched && searchWeb && <p className="mt-1 text-xs text-amber-300">Поиск в интернете недоступен для этой модели — текст написан по знаниям модели.</p>}
               {deityInfo.links.length > 0 && (
@@ -283,7 +284,7 @@ ${ai.text}`);
                   {deityInfo.links.map((l) => (
                     <li key={l.uri}>
                       <a href={l.uri} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                        🔗 {l.title}
+                        <Ico e="🔗" /> {l.title}
                       </a>
                     </li>
                   ))}
@@ -318,16 +319,16 @@ ${ai.text}`);
               className="input min-w-0 flex-1 py-1 text-sm"
             />
             <button type="button" className="btn px-3 py-1 text-sm" disabled={aiBusy || (!v.title.trim() && !(withStory && v.kind === "hook"))} onClick={() => ask("body")} title={v.title.trim() || (withStory && v.kind === "hook") ? "Написать или доработать текст по заголовку, герою и божеству" : "Сначала введите заголовок"}>
-              {aiBusy && ai?.target !== "boon" ? "Думаю…" : v.body.trim() ? "🪄 Доработать текст" : "🪄 Подсказать текст"}
+              {aiBusy && ai?.target !== "boon" ? "Думаю…" : v.body.trim() ? <><Ico e="🪄" /> {"Доработать текст"}</> : <><Ico e="🪄" /> {"Подсказать текст"}</>}
             </button>
             <button type="button" className="btn px-3 py-1 text-sm" disabled={aiBusy || !v.title.trim()} onClick={() => ask("boon")} title="Три варианта небольшого бафа или дара">
-              🪄 Варианты бафа
+              <Ico e="🪄" /> Варианты бафа
             </button>
           </div>
           {aiError && <p className="text-sm text-red-400">{aiError}</p>}
           {ai && (
             <div className="space-y-2 rounded-md border border-border bg-bg/60 p-2">
-              <p className="text-xs uppercase tracking-wide text-muted">Подсказка для поля «{ai.target === "body" ? meta.body : meta.boon}»</p>
+              <p className="text-xs text-muted">Подсказка для поля «{ai.target === "body" ? meta.body : meta.boon}»</p>
               <p className="whitespace-pre-wrap text-sm">{ai.text}</p>
               <div className="flex flex-wrap gap-1.5">
                 <button type="button" className="btn btn-primary px-2.5 py-1 text-xs" onClick={() => applyAi("replace")}>
@@ -348,17 +349,17 @@ ${ai.text}`);
         </div>
       ) : (
         <p className="text-xs text-muted">
-          🪄 Подсказки текста выключены. Чтобы включить, вставьте ключ <code>GEMINI_API_KEY</code> в файл <code>.env</code> и выполните <code>docker compose up -d</code>.
+          <Ico e="🪄" /> Подсказки текста выключены. Чтобы включить, вставьте ключ <code>GEMINI_API_KEY</code> в файл <code>.env</code> и выполните <code>docker compose up -d</code>.
         </p>
       )}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label>
-          <span className={label}>⏱ {meta.trigger}</span>
+          <span className={label}><Ico e="⏱" /> {meta.trigger}</span>
           <input value={v.trigger} onChange={(e) => set("trigger", e.target.value)} maxLength={STORY_LIMITS.short} className="input w-full py-1.5 text-sm" />
         </label>
         <label>
-          <span className={label}>✨ {meta.boon}</span>
+          <span className={label}><Ico e="✨" /> {meta.boon}</span>
           <textarea value={v.boon} onChange={(e) => set("boon", e.target.value)} rows={2} maxLength={STORY_LIMITS.long} className="input w-full resize-y text-sm" />
         </label>
       </div>

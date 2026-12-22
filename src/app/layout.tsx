@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { NavBar } from "@/components/NavBar";
 import { ReactionFloat } from "@/components/ReactionFloat";
+import { battleBrief, readBattle } from "@/lib/battle-store";
 import { getCurrentWorld } from "@/lib/world";
 import { pageMeta } from "@/lib/meta";
 import "./globals.css";
@@ -15,9 +16,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const world = await getCurrentWorld();
   return (
     <html lang="ru" className="h-full antialiased">
-      <body className="flex min-h-full flex-col font-sans">
-        <NavBar worldName={world?.name} />
-        <main className="flex flex-1 flex-col">{children}</main>
+      {/* Сетка каркаса (.shell) описана в globals.css: меню слева, шапка сверху, страница под ней. */}
+      <body className={`font-sans ${world ? "shell" : "flex min-h-full flex-col"}`}>
+        <NavBar worldName={world?.name} battle={world ? battleBrief(readBattle(world.id)) : null} />
+        <main className="flex min-w-0 flex-1 flex-col">{children}</main>
         <ReactionFloat />
       </body>
     </html>

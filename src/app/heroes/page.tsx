@@ -1,3 +1,4 @@
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { connection } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
@@ -9,6 +10,7 @@ import { isAppHero } from "@/lib/heroes";
 import { HeroCard } from "@/components/character/HeroCard";
 import { pageMeta } from "@/lib/meta";
 import { hoursText, readHours } from "@/lib/world-time";
+import { PageHead } from "@/components/PageHead";
 import { passWorldTime } from "./actions";
 
 export const metadata: Metadata = pageMeta("Герои", "🦸");
@@ -29,29 +31,30 @@ export default async function HeroesPage() {
   const pinned = entryRefs(world.id, "hero");
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4">
-      <h1 className="font-display text-2xl text-accent">🦸 Герои мира «{world.name}»</h1>
-      <p className="mt-1 text-sm text-muted">Герои из приложения игроков. Зелёный бабл: игрок на связи; красный: нет.</p>
-      <form action={passWorldTime} className="mt-3 flex flex-wrap items-center gap-2 rounded border border-border p-3 text-sm">
-        <span className="font-semibold">⏳ Время в мире</span>
-        <span className="text-muted">с начала: {hoursText(readHours(world.id))}</span>
-        <span className="ml-2">Прошло</span>
-        <input name="days" type="number" min={0} defaultValue={0} className="w-16 rounded border border-border bg-transparent px-2 py-1" /> дн.
-        <input name="hours" type="number" min={0} max={23} defaultValue={0} className="w-16 rounded border border-border bg-transparent px-2 py-1" /> ч
-        <button className="rounded border border-accent px-3 py-1 text-accent hover:bg-accent/10">Отправить игрокам</button>
-        <span className="text-xs text-muted">У кого вещь хранится ≤ 3 дней — придёт оповещение.</span>
-      </form>
+    <div className="mx-auto w-full max-w-[94rem] p-4 sm:p-6">
+      <PageHead title="Герои" sub="Герои из приложения игроков. Правки хитов и вещи уходят на телефон сразу. У кого игрок не в сети, карточка свёрнута.">
+        <Link href="/connect" className="btn btn-primary"><Ico n="phone" /> Подключить игрока</Link>
+        <Link href="/characters" className="btn"><Ico n="plus" /> Герой вручную</Link>
+      </PageHead>
       {heroes.length === 0 ? (
-        <p className="mt-4 text-muted">
+        <p className="card p-6 text-muted">
           Пока никого. Игроки подключаются по QR на странице <Link href="/connect" className="text-accent hover:underline">«Подключение»</Link>.
         </p>
       ) : (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,23rem),1fr))]">
           {heroes.map(({ id, s }) => (
             <HeroCard key={id} id={id} s={s} pinned={pinned.has(String(id))} />
           ))}
         </div>
       )}
+      <form action={passWorldTime} className="card mt-5 flex flex-wrap items-center gap-2.5 p-4">
+        <h2 className="mr-2 font-display text-xl">Время в мире</h2>
+        <span className="text-muted">с начала: {hoursText(readHours(world.id))}. Прошло</span>
+        <input name="days" type="number" min={0} defaultValue={0} aria-label="Дней" className="input w-20 text-center" /> дн.
+        <input name="hours" type="number" min={0} max={23} defaultValue={0} aria-label="Часов" className="input w-20 text-center" /> ч
+        <button className="btn btn-primary">Отправить игрокам</button>
+        <span className="text-sm text-muted">У кого вещь хранится 3 дня и меньше, придёт оповещение.</span>
+      </form>
     </div>
   );
 }

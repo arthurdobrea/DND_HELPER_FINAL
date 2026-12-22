@@ -8,7 +8,8 @@ import { hrefWith } from "@/lib/url";
 import { resyncCatalog, saveEntryNotes, toggleEntry } from "@/app/actions";
 import { AutoForm } from "@/components/filters/AutoForm";
 import { Check, Chips, Field, Select, TriState, toOptions } from "@/components/filters/fields";
-import { CatalogLayout } from "@/components/CatalogLayout";
+import { PageHead } from "@/components/PageHead";
+import { CatalogLayout, MoreFilters, QuickChips, countFilters } from "@/components/CatalogLayout";
 import { CatalogSync } from "@/components/CatalogSync";
 import { NotesEditor } from "@/components/NotesEditor";
 import { PinButton } from "@/components/PinButton";
@@ -53,12 +54,12 @@ export default async function SpellsPage({ searchParams }: PageProps<"/spells">)
 
   const filters = (
     <>
+      <PageHead title="Заклинания" sub={<>Слева круг: 0 означает заговор.</>} className="mb-3" />
       <AutoForm action="/spells">
         {openKey && <input type="hidden" name="open" value={openKey} />}
-        <Field label="Поиск">
-          <input name="q" type="search" defaultValue={f.q} placeholder="fireball, cure…" className="input w-full py-1.5 text-sm" />
-        </Field>
+        <input name="q" type="search" defaultValue={f.q} placeholder="Название: fireball, cure…" className="input w-full" aria-label="Поиск" />
         <Check name="inDesc" checked={f.inDesc} label="искать и в описании" />
+        <MoreFilters count={countFilters(sp, ["levelMin", "levelMax", "concentration", "ritual"])}>
 
         <Field label="Назначение (по описанию)">
           <Chips name="effect" values={f.effects} options={toOptions(SPELL_EFFECTS)} />
@@ -114,40 +115,39 @@ export default async function SpellsPage({ searchParams }: PageProps<"/spells">)
         <Field label="Сортировка">
           <Select name="sort" value={f.sort === "name" ? "" : f.sort} options={[{ value: "level", label: "По кругу" }]} empty="По имени" />
         </Field>
+        </MoreFilters>
       </AutoForm>
-      <div className="mt-3 space-y-3">
-        <Link href={openKey ? `/spells?open=${openKey}` : "/spells"} className="btn w-full">
-          Сбросить фильтры
-        </Link>
-        <CatalogSync count={all.length} syncedAt={meta?.syncedAt} resync={resyncCatalog.bind(null, "spells")} />
+      <div className="mt-3">
+        <QuickChips
+          items={[
+            { label: "Все", href: hrefWith("/spells", sp, { levelMin: null, levelMax: null, concentration: null, ritual: null }), on: f.levelMin === 0 && f.levelMax === 9 && !f.concentration && !f.ritual },
+            { label: "Заговоры", href: hrefWith("/spells", sp, { levelMin: null, levelMax: "0" }), on: f.levelMin === 0 && f.levelMax === 0 },
+            ...[1, 2, 3, 4, 5].map((n) => ({ label: `${n} круг`, href: hrefWith("/spells", sp, { levelMin: String(n), levelMax: String(n) }), on: f.levelMin === n && f.levelMax === n })),
+            { label: "Без концентрации", href: hrefWith("/spells", sp, { concentration: f.concentration === "no" ? null : "no" }), on: f.concentration === "no" },
+            { label: "Ритуалы", href: hrefWith("/spells", sp, { ritual: f.ritual === "yes" ? null : "yes" }), on: f.ritual === "yes" },
+          ]}
+        />
       </div>
     </>
   );
 
   const list = (
     <>
-      <p className="mb-2 text-sm text-muted">Найдено: {found.length}</p>
-      <ul className="card divide-y divide-border overflow-hidden">
+      <p className="mb-1 text-sm text-muted">Найдено: {found.length}</p>
+      <ul>
         {found.slice(0, limit).map((s) => (
           <li key={s.key}>
-            <Link
-              href={hrefWith("/spells", sp, { open: s.key })}
-              scroll={false}
-              className={`flex items-baseline gap-3 px-3 py-2 text-sm hover:bg-panel-2 ${s.key === openKey ? "bg-panel-2" : ""}`}
-            >
-              <span className="w-16 shrink-0 text-xs text-muted">{spellLevelLabel(s.level)}</span>
-              <span className="flex-1">
-                <span className={s.key === openKey ? "text-accent" : ""}>
+            <Link href={hrefWith("/spells", sp, { open: s.key })} scroll={false} aria-current={s.key === openKey ? "true" : undefined} className={`row-link ${s.key === openKey ? "bg-panel-2" : ""}`}>
+              <span className="w-10 shrink-0 text-center font-display text-xl leading-none">{s.level}</span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <b className="block truncate">
                   {pinned.has(s.key) && "★ "}
                   {s.name}
-                </span>
-                <span className="ml-2 text-xs text-muted">
-                  {label(SCHOOLS, s.school)}
-                  {s.concentration && " · К"}
-                  {s.ritual && " · Р"}
+                </b>
+                <span className="block truncate text-sm text-muted">
+                  {[label(SCHOOLS, s.school), s.concentration && "концентрация", s.ritual && "ритуал", s.source].filter(Boolean).join(" · ")}
                 </span>
               </span>
-              <span className="hidden text-xs text-muted xl:inline">{s.source}</span>
             </Link>
           </li>
         ))}
@@ -157,6 +157,12 @@ export default async function SpellsPage({ searchParams }: PageProps<"/spells">)
           Показать ещё ({found.length - limit})
         </Link>
       )}
+      <div className="mt-6 space-y-3">
+        <Link href={openKey ? `/spells?open=${openKey}` : "/spells"} className="btn w-full">
+          Сбросить фильтры
+        </Link>
+        <CatalogSync count={all.length} syncedAt={meta?.syncedAt} resync={resyncCatalog.bind(null, "spells")} />
+      </div>
     </>
   );
 
@@ -175,7 +181,7 @@ export default async function SpellsPage({ searchParams }: PageProps<"/spells">)
       {pin && <NotesEditor key={pin.notes} initial={pin.notes} save={saveEntryNotes.bind(null, pin.id)} />}
     </div>
   ) : (
-    <p className="mt-10 text-center text-sm text-muted">Выберите заклинание из списка</p>
+    <p className="hidden rounded-[14px] bg-panel p-10 text-center text-muted lg:block">Выберите заклинание из списка</p>
   );
 
   return <CatalogLayout filters={filters} list={list} detail={detail} />;

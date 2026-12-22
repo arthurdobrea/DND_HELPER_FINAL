@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
@@ -171,9 +172,9 @@ export function CharacterSheet({
   const amount = Math.max(0, parseInt(hpAmount, 10) || 0);
 
   return (
-    <div className="flex flex-col items-center gap-6 pb-10">
+    <div className="flex flex-col items-center gap-6 pb-10 print:block print:pb-0">
       {/* ---------- Панель действий ---------- */}
-      <div className="no-print sticky top-[var(--header-h,49px)] z-10 flex w-full items-center gap-3 border-b border-border bg-bg/95 px-4 py-2 text-sm backdrop-blur">
+      <div className="no-print sticky top-[var(--header-h,49px)] z-10 flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border bg-bg/95 px-4 py-2 text-sm backdrop-blur">
         <Link href={backHref} className="btn">
           {backLabel}
         </Link>
@@ -183,19 +184,19 @@ export function CharacterSheet({
         </span>
         <span className="ml-auto hidden text-xs text-muted lg:inline">Shift+клик по −/+ — шаг ×5</span>
         <button className="btn" onClick={() => window.print()}>
-          🖨 Печать / PDF
+          <Ico e="🖨" /> Печать / PDF
         </button>
         <button
           className="btn btn-danger"
           disabled={deleting}
           onClick={() => confirm(`Удалить ${noun} «${sheet.name}»?`) && startDelete(() => deleteCharacter(id))}
         >
-          🗑
+          <Ico e="🗑" />
         </button>
       </div>
 
-      <div className="w-full overflow-x-auto px-4">
-        <div className="mx-auto flex w-max flex-col gap-6">
+      <div className="w-full overflow-x-auto px-4 print:overflow-visible print:px-0">
+        <div className="mx-auto flex w-max flex-col gap-6 print:block">
           {/* =================== СТРАНИЦА 1 =================== */}
           <section className="sheet-page">
             {/* Шапка */}

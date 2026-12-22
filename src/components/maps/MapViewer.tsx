@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
@@ -167,9 +168,9 @@ export default function MapViewer({ map, initialPins, bookmarks, entities }: Pro
           <Link href="/maps" className="text-muted hover:text-text">
             ← Карты
           </Link>
-          <h1 className="max-w-72 truncate font-display text-lg text-accent">{map.title}</h1>
+          <h1 className="max-w-72 truncate font-display text-lg">{map.title}</h1>
           <button className={`btn ${placing ? "btn-primary" : ""}`} onClick={() => setPlacing((v) => !v)} title="Клик по карте ставит пин">
-            📍 {placing ? "Ставлю пины" : "Только просмотр"}
+            <Ico e="📍" /> {placing ? "Ставлю пины" : "Только просмотр"}
           </button>
           <div className="flex items-center gap-1">
             <button className="btn" onClick={() => setZoomIdx((i) => Math.max(0, i - 1))} disabled={zoomIdx === 0}>
@@ -199,14 +200,14 @@ export default function MapViewer({ map, initialPins, bookmarks, entities }: Pro
         {pending && (
           <div className="flex items-center gap-2 border-b border-accent bg-panel-2 px-3 py-1.5 text-sm">
             <span>
-              {pending.kind === "character" ? "🧙" : "🗡️"} Кликните по карте, чтобы поставить «<b>{pending.name}</b>»
+              {pending.kind === "character" ? <Ico e="🧙" /> : <Ico e="🗡️" />} Кликните по карте, чтобы поставить «<b>{pending.name}</b>»
             </span>
             <button className="btn ml-auto" onClick={() => setPending(null)}>
               Отмена (Esc)
             </button>
           </div>
         )}
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto bg-panel-2">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto bg-well">
           <div
             ref={surfaceRef}
             onClick={onSurfaceClick}
@@ -250,7 +251,7 @@ export default function MapViewer({ map, initialPins, bookmarks, entities }: Pro
                           style={{ border: `3px solid ${sel ? "#fff" : p.color}`, outline: `2px solid ${sel ? p.color : "rgba(0,0,0,.55)"}` }}
                         />
                         <span
-                          className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold shadow"
+                          className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold shadow"
                           style={{ background: p.color, color: fg, border: "1.5px solid rgba(0,0,0,.5)" }}
                         >
                           {i + 1}
@@ -259,7 +260,7 @@ export default function MapViewer({ map, initialPins, bookmarks, entities }: Pro
                       {/* Имя — сразу под фото, не перекрывая его */}
                       {name && (
                         <span
-                          className="mt-1 max-w-36 truncate rounded-full px-2 py-0.5 text-[12px] font-bold leading-tight shadow-lg"
+                          className="mt-1 max-w-36 truncate rounded-full px-2 py-0.5 text-xs font-bold leading-tight shadow-lg"
                           style={{ background: p.color, color: fg, border: "1.5px solid rgba(0,0,0,.55)" }}
                         >
                           {name}
@@ -268,10 +269,10 @@ export default function MapViewer({ map, initialPins, bookmarks, entities }: Pro
                     </>
                   ) : (
                     <span
-                      className="flex max-w-44 items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2.5 text-[12px] font-bold leading-tight shadow-lg"
+                      className="flex max-w-44 items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2.5 text-xs font-bold leading-tight shadow-lg"
                       style={{ background: p.color, color: fg, border: `2px solid ${sel ? "#fff" : "rgba(0,0,0,.55)"}`, outline: sel ? `2px solid ${p.color}` : undefined }}
                     >
-                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-black/35 px-1 text-[11px] text-white">{i + 1}</span>
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-black/35 px-1 text-xs text-white">{i + 1}</span>
                       {name && <span className="truncate">{name}</span>}
                     </span>
                   )}
@@ -305,7 +306,7 @@ export default function MapViewer({ map, initialPins, bookmarks, entities }: Pro
             <div className="mb-3 flex gap-1">
               {(["pins", "book"] as const).map((t) => (
                 <button key={t} className={`btn flex-1 ${asideTab === t ? "border-accent text-accent" : ""}`} onClick={() => setAsideTab(t)}>
-                  {t === "pins" ? `📍 Пины (${pins.length})` : `📚 Из книг (${entities.length})`}
+                  {t === "pins" ? <><Ico e="📍" /> {`Пины (${pins.length})`}</> : <><Ico e="📚" /> {`Из книг (${entities.length})`}</>}
                 </button>
               ))}
             </div>
@@ -370,7 +371,7 @@ function BookmarkReader({ bookmark, onClose }: { bookmark: BookmarkDto; onClose:
       <div className="flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-bg shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-border bg-panel px-3 py-2">
           <div className="min-w-0 flex-1">
-            <div className="truncate font-display text-lg text-accent">🔖 {bookmark.title}</div>
+            <div className="truncate font-display text-lg"><Ico e="🔖" /> {bookmark.title}</div>
             <div className="truncate text-xs text-muted">
               {bookmark.bookTitle} · закладка на стр. {bookmark.page}
             </div>
@@ -447,13 +448,13 @@ function PinEditor({
         </button>
         <span className="ml-auto text-sm text-muted">Пин {index + 1}</span>
         <button className="btn btn-danger" onClick={onDelete} title="Удалить пин">
-          🗑
+          <Ico e="🗑" />
         </button>
       </div>
 
       {entity && (
         <div className="card flex items-center gap-2 p-2">
-          <span className="text-xl">{entity.kind === "character" ? "🧙" : "🗡️"}</span>
+          <span className="text-xl">{entity.kind === "character" ? <Ico e="🧙" /> : <Ico e="🗡️" />}</span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm">{entity.name}</div>
             <div className="truncate text-xs text-muted">
@@ -462,7 +463,7 @@ function PinEditor({
             </div>
           </div>
           <button className="btn" onClick={() => onSheet(entity)}>
-            📖 Лист
+            <Ico e="📖" /> Лист
           </button>
         </div>
       )}
@@ -497,7 +498,7 @@ function PinEditor({
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <h3 className="font-display text-base text-accent">Закладки из книг ({linked.length})</h3>
+          <h3 className="font-display text-base">Закладки из книг ({linked.length})</h3>
           <button className={`btn ${picking ? "border-accent" : ""}`} onClick={() => setPicking((v) => !v)}>
             {picking ? "Готово" : "＋ Прикрепить"}
           </button>
@@ -508,7 +509,7 @@ function PinEditor({
         {linked.map((b) => (
           <div key={b.id} className="card flex items-center gap-2 p-2">
             <button className="min-w-0 flex-1 text-left" onClick={() => onRead(b)} title="Читать страницу">
-              <div className="truncate text-sm text-accent hover:underline">📖 {b.title}</div>
+              <div className="truncate text-sm text-accent hover:underline"><Ico e="📖" /> {b.title}</div>
               <div className="truncate text-xs text-muted">
                 {b.bookTitle} · стр. {b.page}
               </div>
@@ -557,7 +558,7 @@ function PinEditor({
       </div>
 
       <div className="flex items-center justify-between">
-        <h3 className="font-display text-base text-accent">Записи ({pin.notes.length})</h3>
+        <h3 className="font-display text-base">Записи ({pin.notes.length})</h3>
         <button className="btn btn-primary" onClick={onNewNote}>
           ＋ Запись
         </button>
@@ -634,12 +635,12 @@ function PinPhoto({ pin, onPatch }: { pin: PinDto; onPatch: (patch: Partial<PinD
         // eslint-disable-next-line @next/next/no-img-element
         <img src={photoUrl(pin)} alt="" className="h-16 w-16 rounded-full object-cover" style={{ border: `3px solid ${pin.color}` }} />
       ) : (
-        <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-border text-2xl text-muted">📷</span>
+        <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-border text-2xl text-muted"><Ico e="📷" /></span>
       )}
       <div className="flex flex-col items-start gap-1">
         <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void pick(e.target.files?.[0])} />
         <button className="btn" disabled={busy} onClick={() => inputRef.current?.click()}>
-          {busy ? "Загружаю…" : pin.photo ? "Заменить фото" : "📷 Фото на пин"}
+          {busy ? "Загружаю…" : pin.photo ? "Заменить фото" : <><Ico e="📷" /> {"Фото на пин"}</>}
         </button>
         {pin.photo && (
           <button
@@ -696,7 +697,7 @@ function EntityPanel({
       <div className="flex gap-1">
         {(["character", "item"] as const).map((k) => (
           <button key={k} className={`btn flex-1 ${kind === k ? "border-accent text-accent" : ""}`} onClick={() => setKind(k)}>
-            {k === "character" ? "🧙 Персонажи" : "🗡️ Предметы"} ({entities.filter((e) => e.kind === k).length})
+            {k === "character" ? <><Ico e="🧙" /> {"Персонажи"}</> : <><Ico e="🗡️" /> {"Предметы"}</>} ({entities.filter((e) => e.kind === k).length})
           </button>
         ))}
       </div>
@@ -733,10 +734,10 @@ function EntityPanel({
                   {e.pages.length > 0 && ` · стр. ${e.pages[0]}`}
                 </span>
               </span>
-              {placedIds.has(e.id) && <span className="shrink-0 text-xs text-accent">📍 на карте</span>}
+              {placedIds.has(e.id) && <span className="shrink-0 text-xs text-accent"><Ico e="📍" /> на карте</span>}
             </button>
             <button className="btn" onClick={() => onSheet(e)} title="Открыть лист">
-              📖
+              <Ico e="📖" />
             </button>
           </li>
         ))}

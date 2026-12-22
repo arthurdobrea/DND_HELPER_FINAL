@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { crText } from "@/lib/cr";
 import { SECTION_LABEL, type ForgeDraft, type Section } from "@/lib/forge";
@@ -19,8 +20,8 @@ function TagChips({ tags }: { tags: TagId[] }) {
   return (
     <span className="inline-flex flex-wrap gap-1">
       {tags.map((t) => (
-        <span key={t} className="rounded-full bg-bg/50 px-1.5 text-[10px] text-muted" title={TAG_BY_ID[t].label}>
-          {TAG_BY_ID[t].icon} {TAG_BY_ID[t].label}
+        <span key={t} className="rounded-full bg-bg/50 px-1.5 text-xs text-muted" title={TAG_BY_ID[t].label}>
+          <Ico e={TAG_BY_ID[t].icon} /> {TAG_BY_ID[t].label}
         </span>
       ))}
     </span>
@@ -123,7 +124,7 @@ export function SuggestPanel({
                   })}
                   className={`rounded-full border px-2 py-0.5 text-xs ${off ? "border-border text-muted line-through opacity-60" : "border-accent/60 bg-accent/10 text-accent"}`}
                 >
-                  {TAG_BY_ID[t].icon} {TAG_BY_ID[t].label} ×{n}
+                  <Ico e={TAG_BY_ID[t].icon} /> {TAG_BY_ID[t].label} ×{n}
                 </button>
               );
             })}
@@ -133,7 +134,7 @@ export function SuggestPanel({
 
       {templates.length > 0 && (
         <div>
-          <h4 className="mb-1 text-xs uppercase tracking-wide text-muted">Готовые блоки в тему</h4>
+          <h4 className="mb-1 text-xs text-muted">Готовые блоки в тему</h4>
           <div className="flex flex-wrap gap-1.5">
             {templates.map(({ t }) => (
               <button
@@ -145,7 +146,7 @@ export function SuggestPanel({
                 title={t.hint}
                 className="cursor-grab rounded-lg border border-border bg-panel-2/50 px-2 py-1 text-xs hover:border-accent"
               >
-                {t.icon} {t.title} <span className="text-accent">{replacing ? "⇄" : "＋"}</span>
+                <Ico e={t.icon} /> {t.title} <span className="text-accent">{replacing ? "⇄" : "＋"}</span>
               </button>
             ))}
           </div>
@@ -153,7 +154,7 @@ export function SuggestPanel({
       )}
 
       <div>
-        <h4 className="mb-1 flex items-center gap-2 text-xs uppercase tracking-wide text-muted">
+        <h4 className="mb-1 flex items-center gap-2 text-xs text-muted">
           {compact ? "Похожие способности из бестиария" : "Способности из бестиария"}
           {loading && <span className="normal-case tracking-normal">подбираю…</span>}
         </h4>
@@ -163,12 +164,12 @@ export function SuggestPanel({
             <li key={`${h.monsterKey}|${h.name}|${i}`} draggable onDragStart={(e) => drag(e, { t: "donor", hit: h })} className="cursor-grab px-2.5 py-2">
               <div className="flex items-center gap-2 text-sm">
                 <span className="min-w-0 flex-1 truncate font-semibold">{h.name}</span>
-                <span className="tag shrink-0 text-[10px]">{SECTION_LABEL[h.section as Section]}</span>
+                <span className="tag shrink-0 text-xs">{SECTION_LABEL[h.section as Section]}</span>
                 <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => onAddAbility(h)}>
                   {replacing ? "⇄" : "＋"}
                 </button>
               </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
                 <span>
                   {h.monster} · CR {crText(h.cr)}
                   {h.count > 1 ? ` · ещё у ${h.count - 1}` : ""}
@@ -188,7 +189,7 @@ export function SuggestPanel({
 
       {!compact && (res?.spells.length ?? 0) > 0 && (
         <div>
-          <h4 className="mb-1 text-xs uppercase tracking-wide text-muted">Заклинания в тему (по силе существа)</h4>
+          <h4 className="mb-1 text-xs text-muted">Заклинания в тему (по силе существа)</h4>
           <div className="flex flex-wrap gap-1.5">
             {res!.spells.map((s) => (
               <button

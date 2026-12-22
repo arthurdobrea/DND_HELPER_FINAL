@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useEffect, useMemo, useRef, useState, useTransition, type DragEvent } from "react";
 import { createForgedNpc, translateTexts, updateForgedNpc } from "@/app/forge-actions";
 import { aiUpdate } from "@/app/ai-forge-actions";
@@ -127,11 +128,11 @@ function Block({
       className={`cursor-grab rounded-xl border border-border bg-panel-2/70 p-2.5 pl-3 transition hover:bg-panel-2 ${selected ? "ring-2 ring-accent" : ""} ${replacing ? "outline-dashed outline-2 outline-accent" : ""}`}
     >
       <div className="flex items-start gap-2">
-        <span className="mt-0.5">{kindIcon(a)}</span>
+        <span className="mt-0.5"><Ico e={kindIcon(a)} /></span>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{a.name}</div>
           <div className="truncate text-xs text-muted">{subtitle(a, d)}</div>
-          {a.from && <div className="text-[10px] text-muted/80">из «{a.from}»</div>}
+          {a.from && <div className="text-xs text-muted/80">из «{a.from}»</div>}
         </div>
         <button type="button" className="rounded px-1 text-muted hover:bg-bg/50 hover:text-accent" title="Заменить другим блоком" onClick={(e) => { e.stopPropagation(); onReplace(); }}>
           ⇄
@@ -168,7 +169,7 @@ function Spellbook({ a, onChange, onDropSpell }: { a: SpellAbility | undefined; 
       style={{ borderTop: "3px solid #a78bfa" }}
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h3 className="font-display text-lg">✨ Книга заклинаний</h3>
+        <h3 className="font-display text-lg"><Ico e="✨" /> Книга заклинаний</h3>
         <span className="text-xs text-muted">{spells.length} шт.</span>
         {a && (
           <label className="ml-auto flex items-center gap-1 text-xs text-muted">
@@ -185,7 +186,7 @@ function Spellbook({ a, onChange, onDropSpell }: { a: SpellAbility | undefined; 
             const hasSlots = l > 0 && inLevel.some(({ s }) => s.usage === "slot");
             return (
               <div key={l} className="flex flex-wrap items-center gap-1.5">
-                <span className="w-16 shrink-0 text-xs uppercase tracking-wide text-muted">{l === 0 ? "заговоры" : `${l} круг`}</span>
+                <span className="w-16 shrink-0 text-xs text-muted">{l === 0 ? "заговоры" : `${l} круг`}</span>
                 {inLevel.map(({ s, i }) => (
                   <span key={s.name} className="inline-flex items-center gap-1 rounded-full border border-violet-400/40 bg-violet-500/10 py-0.5 pl-2.5 pr-1 text-xs">
                     {s.name}
@@ -193,7 +194,7 @@ function Spellbook({ a, onChange, onDropSpell }: { a: SpellAbility | undefined; 
                       <button
                         type="button"
                         title="Нажмите, чтобы сменить: ячейка → по желанию → N/день"
-                        className="rounded bg-bg/40 px-1 text-[10px] text-muted hover:text-text"
+                        className="rounded bg-bg/40 px-1 text-xs text-muted hover:text-text"
                         onClick={() => onChange({ ...a, spells: a.spells.map((x, j) => (j === i ? { ...x, usage: USAGE_ORDER[(USAGE_ORDER.indexOf(x.usage) + 1) % USAGE_ORDER.length] } : x)) })}
                       >
                         {usageText(s.usage)}
@@ -205,7 +206,7 @@ function Spellbook({ a, onChange, onDropSpell }: { a: SpellAbility | undefined; 
                   </span>
                 ))}
                 {hasSlots && (
-                  <label className="ml-auto flex items-center gap-1 text-[11px] text-muted">
+                  <label className="ml-auto flex items-center gap-1 text-xs text-muted">
                     ячеек
                     <Num value={a.slots[l - 1] ?? 0} min={0} max={9} className="w-12" onChange={(n) => onChange({ ...a, slots: a.slots.map((x, j) => (j === l - 1 ? n : x)) })} />
                   </label>
@@ -236,7 +237,7 @@ function SpellPalette({ onAdd }: { onAdd: (h: SpellHit) => void }) {
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="🔎 fireball, shield, misty step…" className="input min-w-0 flex-1 py-1.5 text-sm" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="fireball, shield, misty step…" className="input min-w-0 flex-1 py-1.5 text-sm" />
         <select value={level} onChange={(e) => setLevel(e.target.value)} className="input w-24 py-1 text-sm" aria-label="Круг">
           <option value="">все</option>
           <option value="0">заговоры</option>
@@ -269,7 +270,7 @@ function TemplatePalette({ onPick, replacing }: { onPick: (t: Template) => void;
     <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
       {groups.map((g) => (
         <div key={g}>
-          <h4 className="mb-1 text-xs uppercase tracking-wide text-muted">{g}</h4>
+          <h4 className="mb-1 text-xs text-muted">{g}</h4>
           <div className="grid gap-1.5">
             {TEMPLATES.filter((t) => t.group === g).map((t) => (
               <button
@@ -280,10 +281,10 @@ function TemplatePalette({ onPick, replacing }: { onPick: (t: Template) => void;
                 onClick={() => onPick(t)}
                 className="flex cursor-grab items-center gap-2 rounded-lg border border-border bg-panel-2/50 px-2.5 py-1.5 text-left hover:border-accent"
               >
-                <span className="text-lg">{t.icon}</span>
+                <span className="text-lg"><Ico e={t.icon} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{t.title}</span>
-                  <span className="block truncate text-[11px] text-muted">{t.hint}</span>
+                  <span className="block truncate text-xs text-muted">{t.hint}</span>
                 </span>
                 <span className="text-xs text-accent">{replacing ? "⇄" : "＋"}</span>
               </button>
@@ -572,18 +573,18 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
   const untranslated = d.abilities.filter(needsTranslation).length;
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[21rem_minmax(0,1fr)_27rem]">
+    <div className="grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)_21rem] min-[1700px]:grid-cols-[21rem_minmax(0,1fr)_27rem]">
       {/* ================= Центр: схема существа ================= */}
       <div className="min-w-0 space-y-4 xl:col-start-2 xl:row-start-1">
         {/* Шапка существа */}
-        <section className="card space-y-3 p-4" style={{ borderTop: "3px solid var(--color-accent, #d4a95a)" }}>
+        <section className="card space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-3">
-            <input value={d.name} onChange={(e) => set({ name: e.target.value })} maxLength={100} placeholder="Имя существа…" className="input min-w-0 flex-1 py-2 font-display text-2xl" />
+            <input value={d.name} onChange={(e) => set({ name: e.target.value })} maxLength={100} placeholder="Имя существа…" className="input min-w-0 basis-full py-2 font-display text-2xl min-[1700px]:flex-1 min-[1700px]:basis-0" />
             <button type="button" className="btn text-sm" onClick={() => setPalTab("tip")} title="Что ещё можно добавить этому существу">
-              💡 Советы
+              <Ico e="💡" /> Советы
             </button>
             <button type="button" className="btn text-sm" onClick={() => setPalTab("base")} title="Выбрать другую основу">
-              🧬 Основа: <b>{d.baseName || "с нуля"}</b>
+              <Ico e="🧬" /> Основа: <b>{d.baseName || "с нуля"}</b>
             </button>
             {!editId && !aiId && (
               <button
@@ -609,13 +610,13 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
               ["Скорость", <Num key="sp" value={d.speed.walk} max={400} className="w-16" onChange={(n) => set({ speed: { ...d.speed, walk: n } })} />, "фт."],
             ].map(([t, el, sub]) => (
               <div key={String(t)} className="rounded-xl border border-border bg-bg/40 px-3 py-1.5 text-center">
-                <div className="text-[10px] uppercase tracking-wide text-muted">{t}</div>
+                <div className="text-xs text-muted">{t}</div>
                 {el}
-                {sub && <div className="text-[10px] text-muted">{sub}</div>}
+                {sub && <div className="text-xs text-muted">{sub}</div>}
               </div>
             ))}
             <div className="rounded-xl border border-border bg-bg/40 px-3 py-1.5 text-center">
-              <div className="text-[10px] uppercase tracking-wide text-muted">CR</div>
+              <div className="text-xs text-muted">CR</div>
               <select value={d.cr} onChange={(e) => set({ cr: Number(e.target.value) })} className="input w-20 px-1 py-1 text-center">
                 {CR_LIST.map((c) => (
                   <option key={c} value={c}>
@@ -623,18 +624,18 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
                   </option>
                 ))}
               </select>
-              <div className="text-[10px] text-muted">мастерство {signed(pb)}</div>
+              <div className="text-xs text-muted">мастерство {signed(pb)}</div>
             </div>
             <div className="rounded-xl border border-border bg-bg/40 px-3 py-1.5 text-center" title="Сколько атак за действие (для оценки CR)">
-              <div className="text-[10px] uppercase tracking-wide text-muted">Атак за ход</div>
+              <div className="text-xs text-muted">Атак за ход</div>
               <Num value={d.multiattack} min={1} max={8} className="w-16" onChange={(n) => set({ multiattack: n })} />
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 xl:grid-cols-3 min-[1700px]:grid-cols-6">
             {ABILITY_KEYS.map((k) => (
               <div key={k} className="rounded-xl border border-border bg-bg/40 p-1.5 text-center">
-                <div className="text-[10px] uppercase tracking-wide text-muted">{ABIL_FULL[k].slice(0, 3)}</div>
+                <div className="text-xs text-muted">{ABIL_FULL[k].slice(0, 3)}</div>
                 <Num value={d.scores[k]} min={1} max={30} className="w-full" onChange={(n) => set({ scores: { ...d.scores, [k]: n } })} />
                 <div className="mt-0.5 text-xs">
                   <b>{signed(mod(d.scores[k]))}</b>
@@ -674,7 +675,7 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
                   </label>
                 ))}
               </div>
-              <div className="grid grid-cols-5 gap-1 text-center text-[11px] text-muted">
+              <div className="grid grid-cols-5 gap-1 text-center text-xs text-muted">
                 {(["walk", "fly", "swim", "climb", "burrow"] as const).map((k) => (
                   <label key={k}>
                     {{ walk: "ходьба", fly: "полёт", swim: "плавание", climb: "лазание", burrow: "копание" }[k]}
@@ -694,7 +695,7 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
                         type="button"
                         aria-pressed={on}
                         onClick={() => set({ skills: on ? d.skills.filter((x) => x !== s.key) : [...d.skills, s.key] })}
-                        className={`rounded-full border px-2 py-0.5 text-[11px] ${on ? "border-accent bg-accent/15 text-accent" : "border-border text-muted hover:text-text"}`}
+                        className={`rounded-full border px-2 py-0.5 text-xs ${on ? "border-accent bg-accent/15 text-accent" : "border-border text-muted hover:text-text"}`}
                       >
                         {s.label}
                       </button>
@@ -755,7 +756,7 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
         )}
 
         {/* Дорожки */}
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1 min-[1700px]:grid-cols-2">
           {LANES.map((lane) => {
             const items = d.abilities.filter((a) => a.kind !== "spells" && a.section === lane.id);
             const isOver = over?.lane === lane.id;
@@ -775,10 +776,10 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
               >
                 <div className="mb-2 flex items-baseline gap-2">
                   <h3 className="font-display text-lg">
-                    {lane.icon} {lane.title}
+                    <Ico e={lane.icon} /> {lane.title}
                   </h3>
                   <span className="text-xs text-muted">{items.length}</span>
-                  <span className="ml-auto hidden text-[11px] text-muted sm:inline">{lane.hint}</span>
+                  <span className="ml-auto hidden text-xs text-muted sm:inline">{lane.hint}</span>
                 </div>
                 <div className="space-y-1.5">
                   {items.map((a) => (
@@ -833,7 +834,7 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
 
       {/* ================= Слева: каталог ================= */}
       <aside className="card min-w-0 space-y-3 p-3 xl:sticky xl:top-[calc(var(--header-h,49px)+1rem)] xl:col-start-1 xl:row-start-1 xl:max-h-[calc(100dvh-var(--header-h,49px)-2rem)] xl:self-start xl:overflow-y-auto">
-        <h2 className="font-display text-lg text-accent">Каталог блоков</h2>
+        <h2 className="font-display text-lg">Каталог блоков</h2>
         <div className="grid grid-cols-5 gap-1">
           {(
             [
@@ -844,8 +845,8 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
               ["tpl", "📦", "Шаблоны"],
             ] as const
           ).map(([k, icon, text]) => (
-            <button key={k} type="button" onClick={() => setPalTab(k)} className={`rounded-lg px-1 py-1.5 text-center text-[11px] ${palTab === k ? "bg-panel-2 text-accent" : "text-muted hover:text-text"}`}>
-              <span className="block text-base">{icon}</span>
+            <button key={k} type="button" onClick={() => setPalTab(k)} className={`rounded-lg px-1 py-1.5 text-center text-xs ${palTab === k ? "bg-panel-2 text-accent" : "text-muted hover:text-text"}`}>
+              <span className="block text-lg"><Ico e={icon} /></span>
               {text}
             </button>
           ))}
@@ -881,7 +882,7 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
       <aside className="min-w-0 space-y-3 xl:sticky xl:top-[calc(var(--header-h,49px)+1rem)] xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-var(--header-h,49px)-2rem)] xl:self-start xl:overflow-y-auto xl:pr-1">
         <div className="card space-y-1.5 p-3">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="font-display text-lg text-accent">Оценка CR</h2>
+            <h2 className="font-display text-lg">Оценка CR</h2>
             <span className="text-sm">
               цель <b>{crText(d.cr)}</b> · оценка <b className={crDiff <= 1 ? "text-emerald-300" : "text-amber-300"}>≈ {crText(est.cr)}</b>
             </span>
@@ -897,7 +898,7 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
           </p>
           {est.notes.map((n) => (
             <p key={n} className="text-xs text-muted">
-              ⚠ {n}
+              <Ico e="⚠" /> {n}
             </p>
           ))}
         </div>
@@ -905,8 +906,8 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
         <div className="flex gap-1">
           {(
             [
-              ["inspect", "🔧 Инспектор"],
-              ["stat", "📜 Статблок"],
+              ["inspect", "Инспектор"],
+              ["stat", "Статблок"],
             ] as const
           ).map(([k, text]) => (
             <button key={k} type="button" onClick={() => setRightTab(k)} className={`rounded-md px-3 py-1 text-sm ${rightTab === k ? "bg-panel-2 text-accent" : "text-muted hover:text-text"}`}>
@@ -915,7 +916,7 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
           ))}
           {untranslated > 0 && (
             <button type="button" className="btn ml-auto px-2 py-0.5 text-xs" disabled={translating} onClick={() => void translateAbilities(d.abilities)}>
-              {translating ? "Перевожу…" : `🌐 Перевести (${untranslated})`}
+              {translating ? "Перевожу…" : <><Ico e="🌐" /> {`Перевести (${untranslated})`}</>}
             </button>
           )}
         </div>
@@ -926,7 +927,7 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
             <div className="card space-y-3 p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="min-w-0 flex-1 truncate font-display text-lg">
-                  {kindIcon(selected)} {selected.name}
+                  <Ico e={kindIcon(selected)} /> {selected.name}
                 </h3>
                 <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => { setReplaceId(selected.id); setPalTab("donor"); }}>
                   ⇄ Заменить
@@ -938,10 +939,10 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
                   ✕
                 </button>
               </div>
-              <p className="text-[11px] text-muted">Раздел: {SECTION_LABEL[selected.section]}. Блок можно перетащить в другую дорожку.</p>
+              <p className="text-xs text-muted">Раздел: {SECTION_LABEL[selected.section]}. Блок можно перетащить в другую дорожку.</p>
               <AbilityBody a={selected} d={d} onChange={patchAbility} lanes={allowedLanes(selected)} />
               <div className="border-t border-border pt-3">
-                <h4 className="mb-2 font-display text-base text-accent">💡 Похожие на «{selected.name}»</h4>
+                <h4 className="mb-2 font-display text-base"><Ico e="💡" /> Похожие на «{selected.name}»</h4>
                 <SuggestPanel
                   compact
                   d={d}
@@ -972,15 +973,15 @@ export function NpcBuilder({ initial, editId, aiId }: { initial?: ForgeDraft; ed
         {error && <p className="text-sm text-red-400">{error}</p>}
         {aiId && (
           <button type="button" className="btn w-full border-violet-500/60 py-2 text-violet-200" disabled={aiSaving} onClick={() => void saveToForge()} title="Записать изменения обратно в запись Кузницы">
-            {aiSaving ? "Сохраняю…" : "💾 Сохранить в Кузницу"}
+            {aiSaving ? "Сохраняю…" : <><Ico e="💾" /> {"Сохранить в Кузницу"}</>}
           </button>
         )}
         <div className="flex gap-2">
           <button type="button" className="btn btn-primary flex-1 py-2.5 text-base" disabled={pending} onClick={submit}>
-            {pending ? "Сохраняю…" : editId ? "💾 Сохранить изменения" : "🎭 Создать NPC"}
+            {pending ? "Сохраняю…" : editId ? <><Ico e="💾" /> {"Сохранить изменения"}</> : <><Ico e="🎭" /> {"Создать NPC"}</>}
           </button>
           <button type="button" className="btn px-3 py-2.5 text-base" disabled={pdfBusy} onClick={() => void exportPdf()} title="Скачать лист NPC в PDF (из текущего состояния сборщика)">
-            {pdfBusy ? "…" : "📄 PDF"}
+            {pdfBusy ? "…" : <><Ico e="📄" /> {"PDF"}</>}
           </button>
         </div>
         <p className="text-xs text-muted">

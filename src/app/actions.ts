@@ -36,7 +36,8 @@ import { resolveMonster } from "@/lib/custom-monsters";
 import { notifyBattle, notifyHero } from "@/lib/live";
 import { changedKeys, noteMasterEdit } from "@/lib/master-edits";
 import { applyDamage, applyHeal, emptySheet, initiative, normalizeSheet, type CharacterSheet } from "@/lib/character";
-import { emptyBattle, sanitizeBattle, uid, type Battle, type Combatant, type Loot } from "@/lib/battle";
+import { nextTurn, emptyBattle, sanitizeBattle, uid, type Battle, type Combatant, type Loot } from "@/lib/battle";
+import { MAX_COMBATANTS, battleBrief, pushMonsters, readBattle, type BattleBrief } from "@/lib/battle-store";
 import { rollLoot as rollMonsterLoot } from "@/lib/battle-loot";
 
 // ---------- Авторизация ----------
@@ -65,7 +66,7 @@ export async function logout() {
 async function openWorld(id: number) {
   getDb().update(schema.worlds).set({ openedAt: new Date() }).where(eq(schema.worlds.id, id)).run();
   (await cookies()).set(WORLD_COOKIE, String(id), { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
-  redirect("/world");
+  redirect("/table");
 }
 
 export async function createWorld(formData: FormData) {
@@ -315,6 +316,7 @@ export async function setStoryFlag(id: number, flag: "told" | "boonGiven" | "pin
     .where(and(eq(schema.storyNotes.id, id), eq(schema.storyNotes.worldId, world.id)))
     .run();
   revalidatePath("/story");
+  revalidatePath("/table");
 }
 
 /** Как отреагировал игрок — записывается после рассказа. */
@@ -614,6 +616,36 @@ export async function saveBattle(state: Battle) {
     .onConflictDoUpdate({ target: schema.battles.worldId, set: { state: JSON.stringify(clean), updatedAt: new Date() } })
     .run();
   notifyBattle();
+}
+
+/** Передать ход из верхней панели (на любой странице). Возвращает, кто ходит теперь. */
+export async function advanceBattle(): Promise<BattleBrief | null> {
+  const world = await requireWorld();
+  const next = nextTurn(readBattle(world.id));
+  if (next.combatants.length === 0) return null;
+  await saveBattle(next);
+  return battleBrief(next);
+}
+
+/** Существо бестиария, Кузницы или сборщика — в текущий бой; затем открывает трекер. Ошибка — текст. */
+export async function addToBattle(key: string, count: number): Promise<string | undefined> {
+  const world = await requireWorld();
+  const m = (await getMonsters().catch(() => [])).find((x) => x.key === key);
+  const own = m ? undefined : await resolveMonster(String(key), world.id);
+  const stats = m
+    ? { key, name: m.name, dex: m.abilities.dex, ac: m.ac, hp: m.hp, cr: m.cr, type: m.type }
+    : own && { key, name: own.name, dex: own.dexterity, ac: own.armor_class, hp: own.hit_points, cr: own.cr, type: own.type };
+  if (!stats) return "Существо не найдено";
+  const b = readBattle(world.id);
+  if (!pushMonsters(b, stats, count)) return `В бою уже слишком много участников (не больше ${MAX_COMBATANTS})`;
+  await saveBattle(b);
+  redirect("/battle");
+}
+
+/** Свежее состояние боя: трекер сверяется с ним при открытии (ход могли передать с другой страницы). */
+export async function loadBattle(): Promise<Battle> {
+  const world = await requireWorld();
+  return readBattle(world.id);
 }
 
 export async function clearBattle() {

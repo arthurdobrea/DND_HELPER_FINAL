@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteEntry, setEntryGroup, updateEntry } from "@/app/actions";
@@ -49,7 +50,7 @@ export function EntryHeader({
 
   return (
     <div className="flex items-center gap-3 border-b border-border bg-panel px-4 py-2">
-      <span className="text-lg">{KIND_META[entry.kind].icon}</span>
+      <span className="text-lg"><Ico e={KIND_META[entry.kind].icon} /></span>
       <div className="min-w-0 flex-1">
         <div className="truncate font-display text-lg">{entry.title}</div>
         {entry.tags && (
@@ -84,7 +85,7 @@ export function EntryHeader({
       </div>
 
       <button className="btn" onClick={() => setEditing(true)} title="Название и теги">
-        ✏️
+        <Ico e="✏️" />
       </button>
       <button
         className="btn btn-danger"
@@ -98,7 +99,7 @@ export function EntryHeader({
           })
         }
       >
-        🗑
+        <Ico e="🗑" />
       </button>
     </div>
   );

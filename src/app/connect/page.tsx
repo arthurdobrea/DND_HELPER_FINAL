@@ -1,3 +1,8 @@
+import { getCurrentWorld } from "@/lib/world";
+import { appHeroes } from "@/lib/heroes";
+import Link from "next/link";
+import { Crest } from "@/components/Crest";
+import { PageHead } from "@/components/PageHead";
 import { headers } from "next/headers";
 import { connection } from "next/server";
 import QRCode from "qrcode";
@@ -29,23 +34,49 @@ export default async function ConnectPage({ searchParams }: PageProps<"/connect"
   const url = pub ? `${pub}/player${q}` : lan ? `http://${lan}:${port}/player${q}` : "";
   const svg = url ? await QRCode.toString(url, { type: "svg", margin: 2 }) : "";
 
+  const world = await getCurrentWorld();
+  const players = world ? appHeroes(world.id) : [];
+
   return (
-    <div className="mx-auto w-full max-w-md p-4 pt-10 text-center">
-      <h1 className="font-display text-3xl text-accent">📱 Подключение игроков</h1>
-      {svg ? (
-        <>
-          <p className="mt-2 text-muted">Навести камеру телефона или планшета. Откроется приложение игрока и подключится само.</p>
-          <div className="mx-auto mt-6 w-64 rounded-lg bg-white p-2" dangerouslySetInnerHTML={{ __html: svg }} />
-          <p className="mt-4 break-all text-sm text-muted">{url}</p>
-          <p className="mt-4 text-xs text-muted">В ссылке лежит ключ доступа: показывай QR только своим.</p>
-        </>
-      ) : (
-        <form className="mt-6 space-y-3">
-          <p className="text-muted">Страница открыта как localhost, а с телефона так не достучаться. Впиши IP этого компа в сети (команда <code>ipconfig</code>, строка IPv4).</p>
-          <input name="ip" placeholder="192.168.1.20" className="w-full rounded-md border border-border bg-panel px-3 py-2" />
-          <button className="rounded-md border border-accent px-4 py-2 text-accent">Показать QR</button>
-        </form>
-      )}
+    <div className="mx-auto w-full max-w-[94rem] p-4 sm:p-6">
+      <PageHead title="Подключение игроков" sub="Игрок наводит камеру телефона или планшета, приложение открывается и подключается само." />
+      <div className="grid items-start gap-5 md:grid-cols-2">
+        {svg ? (
+          <div>
+            <div className="w-full max-w-80 rounded-[18px] bg-white p-3 [&>svg]:block [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+            <p className="mt-3 text-sm break-all text-muted">{url}</p>
+            <p className="mt-2 text-muted">В ссылке лежит ключ доступа, поэтому показывайте код только своим.</p>
+          </div>
+        ) : (
+          <form className="card space-y-3 p-5">
+            <h2 className="font-display text-2xl">Нужен адрес компьютера</h2>
+            <p className="text-muted">
+              Страница открыта как localhost, телефон так не подключится. Выполните в командной строке <code>ipconfig</code> и впишите адрес из строки IPv4.
+            </p>
+            <label className="block">
+              <span className="mb-1 block text-sm text-muted">IP компьютера в сети</span>
+              <input name="ip" placeholder="192.168.1.20" className="input w-full" />
+            </label>
+            <button className="btn btn-primary min-h-11">Показать QR-код</button>
+          </form>
+        )}
+        <section className="card p-5">
+          <h2 className="font-display text-2xl">Кто за столом</h2>
+          {players.length === 0 && <p className="mt-2 text-muted">Пока никто не подключался. Телефон и компьютер должны быть в одной сети.</p>}
+          <ul className="mt-2">
+            {players.map((h) => (
+              <li key={h.id} className="flex items-center gap-3 py-2">
+                <Crest id={h.id} size={40} />
+                <Link href={`/characters/${h.id}`} className="min-w-0 flex-1 truncate font-bold hover:text-accent">{h.name}</Link>
+                <span className="flex items-center gap-1.5 text-sm text-muted">
+                  <i className="h-2 w-2 rounded-full" style={{ background: h.online ? "#4fd1b0" : "#ff6b5e" }} />
+                  {h.online ? "на связи" : "не в сети"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }

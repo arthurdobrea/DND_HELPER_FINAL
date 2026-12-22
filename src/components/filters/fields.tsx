@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">{label}</span>
+      <span className="mb-1 block text-sm text-muted">{label}</span>
       {children}
     </label>
   );
@@ -50,7 +50,7 @@ export function Select({
 /** Да / Нет / Любое */
 export function TriState({ name, value, yes = "Да", no = "Нет" }: { name: string; value: string; yes?: string; no?: string }) {
   return (
-    <div className="flex overflow-hidden rounded-md border border-border text-xs">
+    <div className="seg">
       {[
         ["", "Любое"],
         ["yes", yes],
@@ -58,7 +58,7 @@ export function TriState({ name, value, yes = "Да", no = "Нет" }: { name: s
       ].map(([v, l]) => (
         <label
           key={v}
-          className="flex-1 cursor-pointer px-2 py-1.5 text-center has-[:checked]:bg-accent has-[:checked]:text-bg"
+          className="has-[:checked]:bg-panel-2 has-[:checked]:text-text"
         >
           <input type="radio" name={name} value={v} defaultChecked={value === v} className="sr-only" />
           {l}
@@ -84,7 +84,7 @@ export function Chips({ name, values, options }: { name: string; values: string[
       {options.map((o) => (
         <label
           key={o.value}
-          className="cursor-pointer rounded-full border border-border px-2.5 py-1 text-xs has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-bg"
+          className="chip"
         >
           <input type="checkbox" name={name} value={o.value} defaultChecked={values.includes(o.value)} className="sr-only" />
           {o.label}

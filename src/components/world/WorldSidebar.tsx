@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -136,30 +137,27 @@ export function WorldSidebar({
     <aside className="flex w-full shrink-0 flex-col border-r border-border bg-panel lg:w-[22rem]">
       <div className="space-y-2 border-b border-border p-3">
         <div className="flex items-baseline justify-between gap-2">
-          <h1 className="truncate font-display text-xl text-accent" title={worldName}>
-            🌍 {worldName}
+          <h1 className="truncate font-display text-xl" title={worldName}>
+            Закладки
           </h1>
-          <Link href="/worlds" className="shrink-0 text-xs text-muted hover:text-accent">
-            сменить
-          </Link>
         </div>
         <input
           ref={searchRef}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="🔎 Поиск по закладкам ( / )"
+          placeholder="Поиск по закладкам ( / )"
           className="input w-full py-1.5 text-sm"
         />
-        <div className="flex items-center gap-1 text-[11px] text-muted">
+        <div className="flex items-center gap-1 text-xs text-muted">
           <span className="mr-1">тип:</span>
           {KINDS.map((k) => (
             <button
               key={k}
               title={KIND_META[k].label}
               onClick={() => setKind(kind === k ? "" : k)}
-              className={`rounded px-1.5 py-0.5 ${kind === k ? "bg-accent text-bg" : "bg-panel-2 hover:text-text"}`}
+              className={`rounded px-1.5 py-0.5 ${kind === k ? "bg-accent text-on-accent" : "bg-panel-2 hover:text-text"}`}
             >
-              {KIND_META[k].icon} {kindCounts[k] ?? 0}
+              <Ico e={KIND_META[k].icon} /> {kindCounts[k] ?? 0}
             </button>
           ))}
           <span className="ml-auto flex gap-2">
@@ -216,7 +214,7 @@ export function WorldSidebar({
                   <GroupTile cat={g} size={40} active={hot} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-display text-base leading-tight">{g.label}</span>
-                    <span className="block truncate text-[11px] text-muted">{g.hint}</span>
+                    <span className="block truncate text-xs text-muted">{g.hint}</span>
                   </span>
                   <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ backgroundColor: `${g.color}26`, color: g.color }}>
                     {total}
@@ -230,7 +228,7 @@ export function WorldSidebar({
                     onClick={() => setDialog(g)}
                     className="mr-1.5 rounded px-1.5 py-1 text-sm text-muted hover:bg-panel-2 hover:text-accent"
                   >
-                    ✏️
+                    <Ico e="✏️" />
                   </button>
                 )}
               </div>
@@ -268,10 +266,10 @@ export function WorldSidebar({
                         >
                           <span className={`block truncate ${active ? "text-accent" : ""}`}>
                             <span className="mr-1" title={KIND_META[e.kind].label}>
-                              {KIND_META[e.kind].icon}
+                              <Ico e={KIND_META[e.kind].icon} />
                             </span>
                             {e.title}
-                            {e.hasNotes && <span className="ml-1 text-xs text-muted">📝</span>}
+                            {e.hasNotes && <span className="ml-1 text-xs text-muted"><Ico e="📝" /></span>}
                           </span>
                           <span className="block truncate text-xs text-muted">{e.subtitle}</span>
                           {e.tags && (
@@ -311,7 +309,7 @@ export function WorldSidebar({
         <>
           <div className="fixed inset-0 z-30" onClick={() => setMenu(null)} />
           <div className="fixed z-40 w-56 rounded-xl border border-border bg-panel p-1.5 shadow-2xl" style={{ left: menu.x, top: menu.y }}>
-            <p className="px-2 pb-1 pt-0.5 text-[11px] uppercase tracking-wide text-muted">Перенести в…</p>
+            <p className="px-2 pb-1 pt-0.5 text-xs text-muted">Перенести в…</p>
             {categories.map((g) => {
               const current = entries.some((e) => e.id === menu.id && groupOf(e) === g.key);
               return (
@@ -368,12 +366,12 @@ export function WorldSidebar({
         <div className="mt-2 grid grid-cols-2 gap-1">
           {KINDS.map((k) => (
             <Link key={k} href={KIND_META[k].add} className="btn px-2 py-1 text-xs">
-              {KIND_META[k].icon} {KIND_META[k].label}
+              <Ico e={KIND_META[k].icon} /> {KIND_META[k].label}
             </Link>
           ))}
         </div>
       </details>
-      <p className="border-t border-border px-3 py-2 text-[11px] text-muted">
+      <p className="border-t border-border px-3 py-2 text-xs text-muted">
         Перетащите закладку на категорию · j / k — следующая / предыдущая · / — поиск
       </p>
     </aside>

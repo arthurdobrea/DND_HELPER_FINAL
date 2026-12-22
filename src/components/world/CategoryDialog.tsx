@@ -51,7 +51,7 @@ export function CategoryDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form onSubmit={save} className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-panel p-5 shadow-2xl" role="dialog" aria-label="Категория">
-        <h2 className="font-display text-xl text-accent">{editing ? "Изменить категорию" : "Новая категория"}</h2>
+        <h2 className="font-display text-xl">{editing ? "Изменить категорию" : "Новая категория"}</h2>
 
         <div className="flex items-center gap-3">
           <GroupTile cat={{ color, icon }} size={52} />
@@ -66,7 +66,7 @@ export function CategoryDialog({
         </div>
 
         <div>
-          <p className="mb-1.5 text-xs uppercase tracking-wide text-muted">Цвет</p>
+          <p className="mb-1.5 text-xs text-muted">Цвет</p>
           <div className="flex flex-wrap gap-2">
             {COLORS.map((c) => (
               <button
@@ -84,7 +84,7 @@ export function CategoryDialog({
         </div>
 
         <div>
-          <p className="mb-1.5 text-xs uppercase tracking-wide text-muted">Значок</p>
+          <p className="mb-1.5 text-xs text-muted">Значок</p>
           <div className="grid grid-cols-7 gap-1.5">
             {ICON_KEYS.map((k) => (
               <button

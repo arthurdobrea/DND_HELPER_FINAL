@@ -97,7 +97,7 @@ export function SpellChips({ text }: { text: string }) {
             setPopup({ key: c.key, anchor: anchorOf(e.currentTarget), pinned: true });
           }}
           title="Наведите, чтобы увидеть описание заклинания"
-          className="cursor-help rounded border border-[#8a7a66] bg-[#3b2f22]/10 px-1.5 py-0.5 text-[10px] leading-none text-[#3b2f22] hover:bg-[#9c2b23]/15"
+          className="cursor-help rounded border border-[#8a7a66] bg-[#3b2f22]/10 px-1.5 py-0.5 text-xs leading-none text-[#3b2f22] hover:bg-[#9c2b23]/15"
         >
           {c.label}
         </button>

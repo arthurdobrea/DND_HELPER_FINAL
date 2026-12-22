@@ -15,20 +15,25 @@ function Row({ k, v }: { k: string; v?: string | null }) {
 export function SpellCard({ s }: { s: Spell }) {
   const comps = [s.components.v && "V", s.components.s && "S", s.components.m && "M"].filter(Boolean).join(", ");
   return (
-    <article className="rounded-md bg-[var(--sb-bg)] p-5 text-[15px] leading-snug text-[var(--sb-text)] shadow-xl">
-      <h2 className="font-display text-3xl font-bold text-[var(--sb-rule)]">{s.name}</h2>
-      <p className="italic">
+    <article className="page-card">
+      <h2 className="font-display text-[1.95rem] leading-tight text-[var(--sb-rule)]">{s.name}</h2>
+      <p className="opacity-70">
         {spellLevelLabel(s.level)} · {label(SCHOOLS, s.school)}
         {s.ritual && " · ритуал"}
       </p>
-      <div className="my-2 h-[3px] bg-gradient-to-r from-[var(--sb-rule)] to-transparent" />
-      <Row
-        k="Время"
-        v={`${label(CASTING_TIMES, s.castingTime)}${s.reactionCondition ? ` (${s.reactionCondition})` : ""}`}
-      />
-      <Row k="Дистанция" v={s.range + (s.area ? ` · ${s.area}` : "")} />
-      <Row k="Компоненты" v={comps + (s.material ? ` (${s.material})` : "")} />
-      <Row k="Длительность" v={(s.concentration ? "Концентрация, " : "") + s.duration} />
+      <dl className="my-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 border-y-2 border-[var(--sb-rule)] py-3">
+        {[
+          ["Время", `${label(CASTING_TIMES, s.castingTime)}${s.reactionCondition ? ` (${s.reactionCondition})` : ""}`],
+          ["Дистанция", s.range + (s.area ? ` · ${s.area}` : "")],
+          ["Длительность", (s.concentration ? "Концентрация, " : "") + s.duration],
+          ["Компоненты", comps + (s.material ? ` (${s.material})` : "")],
+        ].map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-sm opacity-65">{k}</dt>
+            <dd className="font-bold">{v || "—"}</dd>
+          </div>
+        ))}
+      </dl>
       <Row k="Спасбросок" v={label(ABILITIES, s.save)} />
       {s.attack && <Row k="Атака" v="бросок атаки заклинанием" />}
       <Row
@@ -37,11 +42,11 @@ export function SpellCard({ s }: { s: Spell }) {
       />
       <Row k="Состояния" v={s.conditions.map((c) => label(CONDITIONS, c)).join(", ")} />
       <Row k="Классы" v={s.classes.map((c) => label(CLASSES, c)).join(", ")} />
-      <div className="my-2 h-[3px] bg-gradient-to-r from-[var(--sb-rule)] to-transparent" />
+      <div className="my-3 h-0.5 bg-[var(--sb-rule)]" />
       <RichText text={s.desc} />
       {s.higherLevel && (
         <div className="mt-2">
-          <span className="font-bold italic">На более высоких кругах. </span>
+          <span className="font-bold">На более высоких кругах. </span>
           <RichText text={s.higherLevel} className="inline [&>p]:inline" />
         </div>
       )}

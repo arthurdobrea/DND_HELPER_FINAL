@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { pdfjs } from "react-pdf";
@@ -153,11 +154,11 @@ export default function ParserRunner({ bookId, bookTitle, doneStarts, aiEnabled,
         )}
         {(doneCount > 0 || shown.characters + shown.items > 0) && !running && (
           <button className="btn btn-danger" onClick={reset}>
-            ↻ Заново
+            <Ico e="↻" /> Заново
           </button>
         )}
         <span className="text-sm text-muted">
-          {numPages ? `${numPages} стр.` : loadError ? "" : "Открываю PDF…"} · найдено: 🧙 {shown.characters}, 🗡️ {shown.items}
+          {numPages ? `${numPages} стр.` : loadError ? "" : "Открываю PDF…"} · найдено: <Ico e="🧙" /> {shown.characters}, <Ico e="🗡️" /> {shown.items}
         </span>
       </div>
 

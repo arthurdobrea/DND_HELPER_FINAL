@@ -1,3 +1,4 @@
+import { Ico } from "@/components/Ico";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -50,29 +51,29 @@ export default async function NpcPage({ params }: PageProps<"/npcs/[id]">) {
   const actionCards = cards.filter((c) => c.section !== "special");
   const traitCards = cards.filter((c) => c.section === "special");
   // Высота колонок: от шапки сайта и панели листа до низа окна.
-  const stickyCol = "xl:sticky xl:top-[calc(var(--header-h,49px)+64px)] xl:max-h-[calc(100dvh-var(--header-h,49px)-80px)] xl:overflow-y-auto xl:pr-1";
+  const stickyCol = "min-[1760px]:sticky min-[1760px]:top-[calc(var(--header-h,49px)+64px)] min-[1760px]:max-h-[calc(100dvh-var(--header-h,49px)-80px)] min-[1760px]:overflow-y-auto min-[1760px]:pr-1";
 
   return (
     <div>
       <CharacterLocations characterId={row.id} />
-      <div className="mx-auto mt-3 w-full max-w-3xl px-4">
+      <div className="no-print mx-auto mt-3 w-full max-w-3xl px-4">
         <Link href={`/npcs/builder?edit=${row.id}`} className="btn px-2.5 py-1 text-xs" title="Править блоками: перетаскивание, замена способностей">
-          🧩 Править в сборщике
+          <Ico e="🧩" /> Править в сборщике
         </Link>
         {row.monsterKey && (
           <a href={`/api/npcs/${row.id}/pdf`} download className="btn ml-2 px-2.5 py-1 text-xs" title="Скачать лист NPC в PDF">
-            📄 PDF-лист
+            <Ico e="📄" /> PDF-лист
           </a>
         )}
-        {!isCustomKey(row.monsterKey) && <span className="ml-2 text-[11px] text-muted">статблок станет вашим монстром; характеристики, атаки и особенности листа пересоберутся</span>}
+        {!isCustomKey(row.monsterKey) && <span className="ml-2 text-xs text-muted">статблок станет вашим монстром; характеристики, атаки и особенности листа пересоберутся</span>}
       </div>
       {row.monsterKey && !isCustomKey(row.monsterKey) && (
-        <div className="mx-auto mt-3 w-full max-w-3xl px-4">
+        <div className="no-print mx-auto mt-3 w-full max-w-3xl px-4">
           <ImportSpellsButton id={row.id} />
         </div>
       )}
       {raw && statblock && (
-        <details className="mx-auto mt-3 w-full max-w-3xl px-4">
+        <details className="no-print mx-auto mt-3 w-full max-w-3xl px-4">
           <summary className="cursor-pointer text-sm text-muted hover:text-accent">
             {isCustomKey(row.monsterKey) ? "Статблок из сборщика" : "Основа из бестиария"}: {raw.name} (CR {raw.challenge_rating}) — показать исходный статблок
           </summary>
@@ -87,12 +88,12 @@ export default async function NpcPage({ params }: PageProps<"/npcs/[id]">) {
         </details>
       )}
       {/* На широком экране: слева действия, по центру лист, справа особенности. На узком — карточки ниже листа. */}
-      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-start xl:gap-4 xl:px-4">
-        <NpcCards title="Действия и оружие" cards={actionCards} className={`hidden xl:block ${stickyCol}`} />
+      <div className="min-[1760px]:grid min-[1760px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[1760px]:items-start min-[1760px]:gap-4 min-[1760px]:px-4">
+        <NpcCards title="Действия и оружие" cards={actionCards} className={`hidden min-[1760px]:block print:hidden! ${stickyCol}`} />
         <CharacterSheet key={`${row.id}-${row.updatedAt.getTime()}`} id={row.id} initial={normalizeSheet(JSON.parse(row.data))} backHref="/npcs" backLabel="← NPC" noun="NPC" />
-        <NpcCards title="Особенности" cards={traitCards} className={`hidden xl:block ${stickyCol}`} />
+        <NpcCards title="Особенности" cards={traitCards} className={`hidden min-[1760px]:block print:hidden! ${stickyCol}`} />
       </div>
-      <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 pb-10 xl:hidden">
+      <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 pb-10 min-[1760px]:hidden print:hidden">
         <NpcCards title="Действия и оружие" cards={actionCards} />
         <NpcCards title="Особенности" cards={traitCards} />
       </div>

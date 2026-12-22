@@ -32,10 +32,6 @@ const EN_LABELS = {
   source: "Source",
 };
 
-function Rule() {
-  return <div className="my-2 h-[3px] bg-gradient-to-r from-[var(--sb-rule)] to-transparent" />;
-}
-
 function Line({ label, value }: { label: string; value?: string | number | null }) {
   if (value === undefined || value === null || value === "") return null;
   return (
@@ -49,12 +45,12 @@ function Section({ title, items, intro }: { title: string; items?: NamedDesc[] |
   if (!items?.length) return null;
   return (
     <section className="mt-3">
-      <h3 className="border-b border-[var(--sb-rule)] font-display text-xl text-[var(--sb-rule)]">{title}</h3>
+      <h3 className="mt-4 border-t-2 border-[var(--sb-rule)]/25 pt-3 font-display text-xl text-[var(--sb-rule)]">{title}</h3>
       {intro && <RichText text={intro} className="mt-1" />}
       <div className="mt-1 space-y-1.5">
         {items.map((a, i) => (
           <div key={i}>
-            <span className="font-bold italic">{a.name}.</span> <RichText text={a.desc} className="inline [&>p]:inline" />
+            <span className="font-bold">{a.name}.</span> <RichText text={a.desc} className="inline [&>p]:inline" />
           </div>
         ))}
       </div>
@@ -80,9 +76,9 @@ export function StatBlock({ m, lang = "ru" }: { m: Monster; lang?: Lang }) {
     .join(", ");
 
   return (
-    <article className="rounded-md bg-[var(--sb-bg)] p-5 text-[15px] leading-snug text-[var(--sb-text)] shadow-xl">
-      <h2 className="font-display text-3xl font-bold text-[var(--sb-rule)]">{m.name}</h2>
-      <p className="italic">
+    <article className="page-card">
+      <h2 className="font-display text-[1.95rem] leading-tight text-[var(--sb-rule)]">{m.name}</h2>
+      <p className="opacity-70">
         {ru ? (
           creatureLineRu(m)
         ) : (
@@ -93,22 +89,31 @@ export function StatBlock({ m, lang = "ru" }: { m: Monster; lang?: Lang }) {
           </>
         )}
       </p>
-      <Rule />
-      <Line label={L.ac} value={`${m.armor_class}${m.armor_desc ? ` (${m.armor_desc})` : ""}`} />
-      <Line label={L.hp} value={`${m.hit_points}${m.hit_dice ? ` (${m.hit_dice})` : ""}`} />
-      <Line label={L.speed} value={ru ? formatSpeedRu(m.speed) : formatSpeed(m.speed)} />
-      <Rule />
-      <div className="grid grid-cols-6 text-center">
+      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
+        {[
+          [m.armor_class, ru ? "КД" : "AC", m.armor_desc],
+          [m.hit_points, ru ? "хитов" : "HP", m.hit_dice],
+          [m.challenge_rating, ru ? "опасность" : "CR", null],
+        ].map(([v, l, d]) => (
+          <span key={String(l)} className="whitespace-nowrap">
+            <b className="mr-1 font-display text-2xl text-[var(--sb-rule)]">{v}</b>
+            {l}
+            {d && <span className="opacity-65"> ({d})</span>}
+          </span>
+        ))}
+      </div>
+      <p className="mt-1.5">
+        {L.speed} {ru ? formatSpeedRu(m.speed) : formatSpeed(m.speed)}
+      </p>
+      <div className="my-3.5 grid grid-cols-6 border-y-2 border-[var(--sb-rule)] py-2.5 text-center">
         {ABILITIES.map(([label, key]) => (
           <div key={key}>
-            <div className="font-bold text-[var(--sb-rule)]">{ru ? ABILITY_SHORT_RU[key] : label}</div>
-            <div>
-              {m[key]} ({abilityMod(m[key])})
-            </div>
+            <div className="text-sm opacity-65">{ru ? ABILITY_SHORT_RU[key] : label}</div>
+            <div className="font-display text-2xl leading-tight">{m[key]}</div>
+            <div className="text-sm opacity-65">{abilityMod(m[key])}</div>
           </div>
         ))}
       </div>
-      <Rule />
       <Line label={L.saves} value={saves} />
       <Line label={L.skills} value={skills} />
       <Line label={L.vulnerabilities} value={m.damage_vulnerabilities} />
@@ -117,14 +122,11 @@ export function StatBlock({ m, lang = "ru" }: { m: Monster; lang?: Lang }) {
       <Line label={L.conditionImmunities} value={m.condition_immunities} />
       <Line label={L.senses} value={m.senses} />
       <Line label={L.languages} value={m.languages || "—"} />
-      <Line label={L.challenge} value={m.challenge_rating} />
-      <Rule />
-
       {m.special_abilities?.length ? (
-        <div className="space-y-1.5">
+        <div className="mt-4 space-y-1.5 border-t-2 border-[var(--sb-rule)]/25 pt-3">
           {m.special_abilities.map((a, i) => (
             <div key={i}>
-              <span className="font-bold italic">{a.name}.</span>{" "}
+              <span className="font-bold">{a.name}.</span>{" "}
               <RichText text={a.desc} className="inline [&>p]:inline" />
             </div>
           ))}

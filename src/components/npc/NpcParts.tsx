@@ -12,7 +12,7 @@ export type MonsterHit = { key: string; name: string; typeLabel: string; crLabel
 export type AbilityHit = { monster: string; monsterKey: string; cr: number; section: Section; name: string; desc: string };
 export type SpellHit = { name: string; level: number; school: string; key: string };
 
-export const lbl = "mb-1 block text-xs uppercase tracking-wide text-muted";
+export const lbl = "mb-1 block text-sm text-muted";
 /** Текст в основном на английском — его стоит перевести. */
 export const looksEnglish = (s: string) => {
   const latin = (s.match(/[A-Za-z]/g) ?? []).length;
@@ -40,7 +40,7 @@ export function Num({ value, onChange, min = 0, max = 999, className = "w-16" }:
       min={min}
       max={max}
       onChange={(e) => onChange(Math.max(min, Math.min(max, Math.round(Number(e.target.value) || 0))))}
-      className={`input px-2 py-1 text-center ${className}`}
+      className={`input !px-1 py-1 text-center ${className}`}
     />
   );
 }
@@ -51,7 +51,7 @@ export function AppendSelect({ options, onPick }: { options: Record<string, stri
     <select
       value=""
       onChange={(e) => e.target.value && onPick(e.target.value)}
-      className="rounded border border-border bg-panel-2 px-1 py-0.5 text-[11px] text-muted"
+      className="rounded border border-border bg-panel-2 px-1 py-0.5 text-xs text-muted"
       aria-label="Добавить из списка"
     >
       <option value="">＋ из списка</option>
@@ -150,7 +150,7 @@ export function SpellEditor({ a, onChange }: { a: SpellAbility; onChange: (a: Sp
               <select
                 value={s.usage}
                 onChange={(e) => onChange({ ...a, spells: a.spells.map((x, j) => (j === i ? { ...x, usage: e.target.value as typeof s.usage } : x)) })}
-                className="rounded bg-bg/40 px-0.5 text-[11px]"
+                className="rounded bg-bg/40 px-0.5 text-xs"
                 aria-label={`Как используется ${s.name}`}
               >
                 <option value="slot">ячейка</option>
@@ -181,7 +181,7 @@ export function SpellEditor({ a, onChange }: { a: SpellAbility; onChange: (a: Sp
       )}
 
       <div className="flex gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="🔎 Заклинание: fireball, shield…" className="input min-w-0 flex-1 py-1 text-sm" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Заклинание: fireball, shield…" className="input min-w-0 flex-1 py-1 text-sm" />
         <select value={level} onChange={(e) => setLevel(e.target.value)} className="input w-28 py-1 text-sm" aria-label="Круг">
           <option value="">любой круг</option>
           <option value="0">заговоры</option>
@@ -342,7 +342,7 @@ export function DonorSearch({ onAdd, added, replacing = false }: { onAdd: (h: Ab
 
   return (
     <div className="space-y-2">
-      <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="🔎 Способность или монстр: fire, spear, efreeti, mage…" className="input w-full" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Способность или монстр: fire, spear, efreeti, mage…" className="input w-full" />
       <div className="flex flex-wrap items-center gap-3 text-xs">
         <select value={section} onChange={(e) => setSection(e.target.value)} className="input py-1 text-xs" aria-label="Раздел">
           <option value="">все разделы</option>
@@ -357,7 +357,7 @@ export function DonorSearch({ onAdd, added, replacing = false }: { onAdd: (h: Ab
         </label>
         <span className="ml-auto text-muted">{loading ? "ищу…" : res ? `найдено ${res.total}${res.total > res.items.length ? `, первые ${res.items.length}` : ""}` : "введите минимум 2 буквы"}</span>
       </div>
-      <p className="text-[11px] text-muted">Если ввести имя монстра — покажутся все его способности. Числа в чужих способностях не пересчитываются.</p>
+      <p className="text-xs text-muted">Если ввести имя монстра — покажутся все его способности. Числа в чужих способностях не пересчитываются.</p>
       <ul className="max-h-[55vh] divide-y divide-border overflow-y-auto rounded-lg border border-border">
         {res?.items.map((h, i) => {
           const id = `${h.monsterKey}|${h.section}|${h.name}`;
@@ -379,7 +379,7 @@ export function DonorSearch({ onAdd, added, replacing = false }: { onAdd: (h: Ab
                   {replacing ? "⇄ заменить" : has ? "✓" : "＋"}
                 </button>
               </div>
-              <div className="text-[11px] text-muted">
+              <div className="text-xs text-muted">
                 {h.monster} · CR {crText(h.cr)}
               </div>
               <details className="text-xs">
@@ -411,7 +411,7 @@ export function BasePicker({ onPick, busy }: { onPick: (key: string) => void; bu
   }, [dq]);
   return (
     <div className="space-y-2">
-      <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="🔎 Основа: mage, efreeti, knight…" className="input w-full py-1.5 text-sm" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder="Основа: mage, efreeti, knight…" className="input w-full py-1.5 text-sm" />
       <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-lg border border-border">
         {hits.map((h) => (
           <li key={h.key}>

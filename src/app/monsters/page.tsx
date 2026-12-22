@@ -21,7 +21,8 @@ import { hrefWith } from "@/lib/url";
 import { resyncCatalog, saveEntryNotes, toggleEntry } from "@/app/actions";
 import { AutoForm } from "@/components/filters/AutoForm";
 import { Check, Chips, Field, Select, TriState, toOptions } from "@/components/filters/fields";
-import { CatalogLayout } from "@/components/CatalogLayout";
+import { PageHead } from "@/components/PageHead";
+import { CatalogLayout, MoreFilters, QuickChips, countFilters } from "@/components/CatalogLayout";
 import { CatalogSync } from "@/components/CatalogSync";
 import { NotesEditor } from "@/components/NotesEditor";
 import { GiveItemMenu } from "@/components/character/GiveItem";
@@ -31,9 +32,14 @@ import { StatBlock } from "@/components/StatBlock";
 import { TranslationBar } from "@/components/translate/TranslationBar";
 import { localize, parseLang } from "@/lib/translate/view";
 import type { Metadata } from "next";
+import { crText } from "@/lib/cr";
+import { getForgeMonster, isForgeKey, listForgeMonsters } from "@/lib/custom-monsters";
+import { Ico } from "@/components/Ico";
+import { ToBattle } from "@/components/battle/ToBattle";
 import { pageMeta } from "@/lib/meta";
 
 const PAGE = 100;
+const CR_QUICK: [string, number, number | null][] = [["CR 0–1", 0, 1], ["CR 2–4", 2, 4], ["CR 5–10", 5, 10], ["CR 11+", 11, null]];
 
 const CR_STEPS = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)];
 const CR_OPTIONS = CR_STEPS.map((v) => ({ value: String(v), label: v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v) }));
@@ -63,7 +69,13 @@ export default async function MonstersPage({ searchParams }: PageProps<"/monster
     return <p className="p-8 text-center text-red-400">Не удалось загрузить каталог монстров: {String(e)}</p>;
   }
   const facets = await getMonsterFacets();
-  const found = filterMonsters(all, f);
+  // Свои существа из Кузницы стоят первыми. Подробные фильтры каталога к ним не применяются, поэтому с ними свои скрыты.
+  const onlyOwn = sp.own === "1";
+  const q = f.q.toLowerCase();
+  const own = onlyOwn || countFilters(sp, ["crMin", "crMax", "type", "own"]) === 0
+    ? listForgeMonsters(world.id).filter(({ monster: m }) => (!q || m.name.toLowerCase().includes(q)) && (f.crMin === null || m.cr >= f.crMin) && (f.crMax === null || m.cr <= f.crMax) && (f.types.length === 0 || f.types.includes(m.type)))
+    : [];
+  const found = onlyOwn ? [] : filterMonsters(all, f);
   const pinned = entryRefs(world.id, "monster");
   const meta = catalogInfo("monsters");
 
@@ -72,6 +84,7 @@ export default async function MonstersPage({ searchParams }: PageProps<"/monster
   let open: RawMonster | null = null;
   if (openKey) {
     open =
+      (isForgeKey(openKey) ? ((getForgeMonster(openKey, world.id) ?? null) as RawMonster | null) : null) ??
       (await getMonsterRaw(openKey).catch(() => undefined)) ??
       (pin?.data ? (JSON.parse(pin.data) as RawMonster) : null) ??
       ((await getMonster(openKey).catch(() => null)) as RawMonster | null);
@@ -79,12 +92,13 @@ export default async function MonstersPage({ searchParams }: PageProps<"/monster
 
   const filters = (
     <>
+      <PageHead title="Монстры" sub={<>Бестиарий и ваши существа из Кузницы в одном списке. Слева опасность (CR).</>} className="mb-3" />
       <AutoForm action="/monsters">
         {openKey && <input type="hidden" name="open" value={openKey} />}
-        <Field label="Поиск">
-          <input name="q" type="search" defaultValue={f.q} placeholder="goblin, dragon…" className="input w-full py-1.5 text-sm" />
-        </Field>
+        {onlyOwn && <input type="hidden" name="own" value="1" />}
+        <input name="q" type="search" defaultValue={f.q} placeholder="Название: goblin, dragon…" className="input w-full" aria-label="Поиск" />
         <Check name="inDesc" checked={f.inDesc} label="искать и в описании / способностях" />
+        <MoreFilters count={countFilters(sp, ["own", "crMin", "crMax"])}>
 
         <div className="grid grid-cols-2 gap-2">
           <Field label="CR от">
@@ -207,41 +221,56 @@ export default async function MonstersPage({ searchParams }: PageProps<"/monster
             ]}
           />
         </Field>
+        </MoreFilters>
       </AutoForm>
-      <div className="mt-3 space-y-3">
-        <Link href={openKey ? `/monsters?open=${encodeURIComponent(openKey)}` : "/monsters"} className="btn w-full">
-          Сбросить фильтры
-        </Link>
-        <CatalogSync count={all.length} syncedAt={meta?.syncedAt} resync={resyncCatalog.bind(null, "monsters")} />
+      <div className="mt-3">
+        <QuickChips
+          items={[
+            { label: "Все", href: hrefWith("/monsters", sp, { crMin: null, crMax: null, own: null }), on: !onlyOwn && f.crMin === null && f.crMax === null },
+            { label: "Из Кузницы", href: hrefWith("/monsters", sp, { own: onlyOwn ? null : "1" }), on: onlyOwn },
+            ...CR_QUICK.map(([label, lo, hi]) => ({ label, href: hrefWith("/monsters", sp, { crMin: String(lo), crMax: hi === null ? null : String(hi) }), on: f.crMin === lo && f.crMax === hi })),
+          ]}
+        />
       </div>
     </>
   );
 
   const list = (
     <>
-      <p className="mb-2 text-sm text-muted">Найдено: {found.length}</p>
-      <ul className="card divide-y divide-border overflow-hidden">
+      <p className="mb-1 text-sm text-muted">Найдено: {own.length + found.length}</p>
+      <ul>
+        {own.map(({ key, starred, monster: m }) => (
+          <li key={key}>
+            <Link href={hrefWith("/monsters", sp, { open: key })} scroll={false} aria-current={key === openKey ? "true" : undefined} className={`row-link ${key === openKey ? "bg-panel-2" : ""}`}>
+              <span className="w-10 shrink-0 text-center font-display text-xl leading-none">{crText(m.cr)}</span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <b className="block truncate">
+                  {starred && "★ "}
+                  {m.name}
+                </b>
+                <span className="block truncate text-sm text-muted">
+                  {label(MONSTER_TYPES, m.type)}, КД {m.armor_class}, хиты {m.hit_points}
+                </span>
+              </span>
+              <span className="text-accent" title="Из Кузницы">
+                <Ico n="anvil" size={21} />
+              </span>
+            </Link>
+          </li>
+        ))}
         {found.slice(0, limit).map((m) => (
           <li key={m.key}>
-            <Link
-              href={hrefWith("/monsters", sp, { open: m.key })}
-              scroll={false}
-              className={`flex items-baseline gap-3 px-3 py-2 text-sm hover:bg-panel-2 ${m.key === openKey ? "bg-panel-2" : ""}`}
-            >
-              <span className="w-12 shrink-0 text-xs text-muted">CR {m.crLabel}</span>
-              <span className="flex-1">
-                <span className={m.key === openKey ? "text-accent" : ""}>
+            <Link href={hrefWith("/monsters", sp, { open: m.key })} scroll={false} aria-current={m.key === openKey ? "true" : undefined} className={`row-link ${m.key === openKey ? "bg-panel-2" : ""}`}>
+              <span className="w-10 shrink-0 text-center font-display text-xl leading-none">{m.crLabel}</span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <b className="block truncate">
                   {pinned.has(m.key) && "★ "}
                   {m.name}
-                </span>
-                <span className="ml-2 text-xs text-muted">
-                  {label(SIZES, m.size)} · {label(MONSTER_TYPES, m.type)}
+                </b>
+                <span className="block truncate text-sm text-muted">
+                  {label(MONSTER_TYPES, m.type)}, КД {m.ac}, хиты {m.hp} · {m.source}
                 </span>
               </span>
-              <span className="hidden w-20 shrink-0 text-right text-xs text-muted sm:inline">
-                ♥ {m.hp} · КД {m.ac}
-              </span>
-              <span className="hidden max-w-40 truncate text-xs text-muted xl:inline">{m.source}</span>
             </Link>
           </li>
         ))}
@@ -251,6 +280,12 @@ export default async function MonstersPage({ searchParams }: PageProps<"/monster
           Показать ещё ({found.length - limit})
         </Link>
       )}
+      <div className="mt-6 space-y-3">
+        <Link href={openKey ? `/monsters?open=${encodeURIComponent(openKey)}` : "/monsters"} className="btn w-full">
+          Сбросить фильтры
+        </Link>
+        <CatalogSync count={all.length} syncedAt={meta?.syncedAt} resync={resyncCatalog.bind(null, "monsters")} />
+      </div>
     </>
   );
 
@@ -271,12 +306,21 @@ export default async function MonstersPage({ searchParams }: PageProps<"/monster
           <div className="mt-2 whitespace-pre-line">{loc.entry.desc.replace(/\\n/g, "\n")}</div>
         </details>
       )}
-      <GiveItemMenu itemKey={openKey} heroes={appHeroes(world.id)} creature label="🐾 Дать герою" />
-      <PinButton pinned={pinned.has(openKey)} toggle={toggleEntry.bind(null, "monster", openKey)} />
+      <div className="flex flex-wrap items-start gap-2">
+        <ToBattle key={openKey} monsterKey={openKey} />
+        {isForgeKey(openKey) ? (
+          <Link href={`/ai-forge?open=${openKey.slice(6)}`} className="btn"><Ico n="anvil" /> Открыть в Кузнице</Link>
+        ) : (
+          <>
+            <GiveItemMenu itemKey={openKey} heroes={appHeroes(world.id)} creature label="🐾 Дать герою" />
+            <PinButton pinned={pinned.has(openKey)} toggle={toggleEntry.bind(null, "monster", openKey)} />
+          </>
+        )}
+      </div>
       {pin && <NotesEditor key={pin.notes} initial={pin.notes} save={saveEntryNotes.bind(null, pin.id)} />}
     </div>
   ) : (
-    <p className="mt-10 text-center text-sm text-muted">Выберите монстра из списка</p>
+    <p className="hidden rounded-[14px] bg-panel p-10 text-center text-muted lg:block">Выберите монстра из списка</p>
   );
 
   return <CatalogLayout filters={filters} list={list} detail={detail} />;

@@ -1,5 +1,6 @@
 "use client";
 
+import { Ico } from "@/components/Ico";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { addPageEntry, deleteEntry, setEntryGroup, updateEntry } from "@/app/actions";
 import type { EntryGroup } from "@/lib/db/schema";
@@ -124,7 +125,7 @@ export default function BookViewer({ book, worldName, categories, initialBookmar
       {/* ---------- Панель закладок ---------- */}
       <aside className="flex w-80 shrink-0 flex-col border-r border-border bg-panel">
         <div className="border-b border-border p-3">
-          <h1 className="truncate font-display text-lg text-accent" title={book.title}>
+          <h1 className="truncate font-display text-lg" title={book.title}>
             {book.title}
           </h1>
           <p className="text-xs text-muted">Закладки мира «{worldName}»</p>
@@ -155,7 +156,7 @@ export default function BookViewer({ book, worldName, categories, initialBookmar
           <input
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="🔎 Фильтр закладок"
+            placeholder="Фильтр закладок"
             className="input w-full text-sm"
           />
         </div>
@@ -199,7 +200,7 @@ export default function BookViewer({ book, worldName, categories, initialBookmar
                       setEditingId(b.id);
                     }}
                   >
-                    ✏️
+                    <Ico e="✏️" />
                   </button>
                   <button
                     className="text-muted hover:text-red-400"
@@ -224,7 +225,7 @@ export default function BookViewer({ book, worldName, categories, initialBookmar
         toolbar={
           <>
             {pageBookmarks.length > 0 && (
-              <span className="ml-3 truncate text-accent">🔖 {pageBookmarks.map((b) => b.title).join(", ")}</span>
+              <span className="ml-3 truncate text-accent"><Ico e="🔖" /> {pageBookmarks.map((b) => b.title).join(", ")}</span>
             )}
             <span className="ml-auto hidden text-xs text-muted xl:block">← → листать · B закладка · +/− зум</span>
           </>
