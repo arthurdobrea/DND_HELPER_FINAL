@@ -24,6 +24,8 @@ export type Combatant = {
   cr: number;
   type: string;
   loot: Loot | null;
+  /** Номер врага для игроков («Цель N»): даётся один раз и не меняется, когда других убирают. */
+  num?: number;
   /** Сторона в бою; если не задана — герои и NPC за игроков, монстры против них. */
   side?: "ally" | "enemy";
 };
@@ -37,13 +39,16 @@ export type Battle = {
   combatants: Combatant[];
 };
 
-/** Враг глазами игрока: имени нет, только «Цель N» (номер — по порядку добавления), и сколько урона он получил. */
-export function enemyView(b: Battle, c: Combatant) {
-  const n = b.combatants.filter(isEnemy).findIndex((x) => x.id === c.id) + 1;
-  return { name: `Цель ${n}`, damage: Math.max(0, c.hpMax - Math.max(0, c.hp)) };
-}
-
 export const isEnemy = (c: Combatant) => c.kind !== "hero" && sideOf(c) === "enemy";
+
+/** Враг глазами игрока: имени нет, только «Цель N», и сколько урона он получил. */
+export const enemyView = (c: Combatant) => ({ name: `Цель ${c.num}`, damage: Math.max(0, c.hpMax - Math.max(0, c.hp)) });
+
+/** Даёт номера врагам, у которых их ещё нет. */
+export function numberEnemies(b: Battle): Battle {
+  let last = Math.max(0, ...b.combatants.map((c) => c.num ?? 0));
+  return { ...b, combatants: b.combatants.map((c) => (isEnemy(c) && !c.num ? { ...c, num: ++last } : c)) };
+}
 
 export const emptyBattle = (): Battle => ({ started: false, round: 1, activeId: null, combatants: [] });
 
@@ -129,7 +134,7 @@ export function sanitizeBattle(raw: unknown): Battle {
   const str = (v: unknown, n: number) => String(v ?? "").slice(0, n);
   const coins = (c: Partial<Coins> | undefined): Coins => ({ cp: num(c?.cp), sp: num(c?.sp), ep: num(c?.ep), gp: num(c?.gp), pp: num(c?.pp) });
   const list = Array.isArray(b.combatants) ? b.combatants.slice(0, 60) : [];
-  return {
+  return numberEnemies({
     started: !!b.started,
     round: Math.max(1, Math.min(999, Math.floor(num(b.round, 1)))),
     activeId: typeof b.activeId === "string" ? b.activeId : null,
@@ -148,6 +153,7 @@ export function sanitizeBattle(raw: unknown): Battle {
       note: str(c.note, 300),
       cr: num(c.cr),
       type: str(c.type, 30),
+      num: Math.max(0, Math.floor(num(c.num))) || undefined,
       side: c.side === "ally" || c.side === "enemy" ? c.side : undefined,
       loot: c.loot
         ? {
@@ -163,5 +169,5 @@ export function sanitizeBattle(raw: unknown): Battle {
           }
         : null,
     })),
-  };
+  });
 }

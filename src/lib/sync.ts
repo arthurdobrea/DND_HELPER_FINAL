@@ -143,7 +143,7 @@ export function battleView(b: Battle, updatedAt: Date | null) {
       active: c.id === b.activeId,
       down: c.hp <= 0,
       ...(c.kind === "hero" ? { hp: c.hp, hpMax: c.hpMax } : {}),
-      ...(isEnemy(c) ? enemyView(b, c) : {}),
+      ...(isEnemy(c) ? enemyView(c) : {}),
     })),
   };
 }

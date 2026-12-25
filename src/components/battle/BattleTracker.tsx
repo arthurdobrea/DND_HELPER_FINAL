@@ -17,6 +17,7 @@ import {
   isDown,
   nextTurn,
   noCoins,
+  numberEnemies,
   numberedName,
   sideOf,
   ordered,
@@ -484,7 +485,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
   }
 
   function update(fn: (b: Battle) => Battle) {
-    const next = fn(latest.current);
+    const next = numberEnemies(fn(latest.current));
     latest.current = next;
     setBattle(next);
     dirty.current = true;
@@ -520,7 +521,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
         const name = it.kind === "monster" ? numberedName(it.name, list, many) : it.name;
         // В идущем бою новый монстр сразу получает инициативу.
         const init = it.init ?? (b.started && it.kind !== "hero" ? d20() + it.dex : null);
-        list = [...list, { ...it, name, init, id: uid() }];
+        list = [...list, { ...it, name, init, id: uid(), num: undefined }];
       }
       return { ...b, combatants: list };
     });
