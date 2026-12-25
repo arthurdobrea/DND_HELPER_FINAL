@@ -2,13 +2,16 @@ import { Ico, type IcoName } from "@/components/Ico";
 
 const COLORS = ["#4fd1b0", "#f3b562", "#a99bff", "#ff8f6b", "#6fb6ff", "#e58ab8", "#b9d36c"];
 
-/** Что нарисовать на щите: по классу героя (или по типу существа у NPC). */
+/** Что нарисовать на щите: по классу героя, у каждого класса свой рисунок (или по типу существа у NPC). */
 const BY_WORD: [RegExp, IcoName][] = [
   [/плут|вор|rogue|ассас/i, "dagger"],
-  [/жрец|паладин|cleric|paladin|священ/i, "sun"],
-  [/волшеб|чарод|маг|wizard|sorcer|колдун|warlock/i, "star"],
+  [/паладин|paladin/i, "crown"],
+  [/жрец|cleric|священ/i, "sun"],
+  [/чарод|sorcer/i, "flame"],
+  [/колдун|warlock/i, "eye"],
+  [/волшеб|маг|wizard/i, "star"],
   [/варвар|barbar/i, "axe"],
-  [/воин|боец|fighter|рыцар|страж/i, "shield"],
+  [/воин|боец|fighter|рыцар|страж/i, "sword"],
   [/следопыт|ranger|лучн/i, "bow"],
   [/друид|druid|растен/i, "leaf"],
   [/бард|bard/i, "feather"],
@@ -23,7 +26,7 @@ const BY_WORD: [RegExp, IcoName][] = [
 /** Герб-щит: цвет держится за id, рисунок подбирается по классу. */
 export function Crest({ id, role = "", size = 44, kind = "pc" }: { id: number; role?: string; size?: number; kind?: "pc" | "npc" | "party" }) {
   const color = kind === "party" ? "#c4acb8" : COLORS[id % COLORS.length];
-  const icon = kind === "party" ? "people" : (BY_WORD.find(([re]) => re.test(role))?.[1] ?? (kind === "npc" ? "mask" : "sword"));
+  const icon = kind === "party" ? "people" : (BY_WORD.find(([re]) => re.test(role))?.[1] ?? (kind === "npc" ? "mask" : "shield"));
   return (
     <span className="relative inline-block shrink-0" style={{ width: size, height: size * 1.14 }} aria-hidden="true">
       <svg viewBox="0 0 42 48" width="100%" height="100%">

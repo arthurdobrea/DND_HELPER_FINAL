@@ -33,6 +33,7 @@ import { addGift, customGift, giftFromItem } from "@/lib/gifts";
 import { addCreatureGift } from "@/lib/creature-gifts";
 import { monsterToCreature } from "@/lib/monster-creature";
 import { resolveMonster } from "@/lib/custom-monsters";
+import { isAppHero } from "@/lib/heroes";
 import { notifyBattle, notifyHero } from "@/lib/live";
 import { changedKeys, noteMasterEdit } from "@/lib/master-edits";
 import { applyDamage, applyHeal, emptySheet, initiative, normalizeSheet, type CharacterSheet } from "@/lib/character";
@@ -476,11 +477,12 @@ export async function adjustCharacterHp(id: number, delta: number) {
 export async function deleteCharacter(id: number) {
   const world = await requireWorld();
   const db = getDb();
-  const kind = db.select({ kind: schema.characters.kind }).from(schema.characters).where(characterWhere(id, world.id)).get()?.kind;
+  const row = db.select({ kind: schema.characters.kind, data: schema.characters.data }).from(schema.characters).where(characterWhere(id, world.id)).get();
+  const home = row?.kind === "npc" ? "/npcs" : row && isAppHero(id, normalizeSheet(JSON.parse(row.data))) ? "/heroes" : "/characters";
   db.delete(schema.characters).where(characterWhere(id, world.id)).run();
   revalidatePath("/characters");
   revalidatePath("/npcs");
-  redirect(kind === "npc" ? "/npcs" : "/characters");
+  redirect(home);
 }
 
 // ---------- NPC из существ бестиария ----------

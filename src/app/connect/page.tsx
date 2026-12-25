@@ -66,8 +66,8 @@ export default async function ConnectPage({ searchParams }: PageProps<"/connect"
           <ul className="mt-2">
             {players.map((h) => (
               <li key={h.id} className="flex items-center gap-3 py-2">
-                <Crest id={h.id} size={40} />
-                <Link href={`/characters/${h.id}`} className="min-w-0 flex-1 truncate font-bold hover:text-accent">{h.name}</Link>
+                <Crest id={h.id} role={h.role} size={40} />
+                <Link href={`/heroes/${h.id}`} className="min-w-0 flex-1 truncate font-bold hover:text-accent">{h.name}</Link>
                 <span className="flex items-center gap-1.5 text-sm text-muted">
                   <i className="h-2 w-2 rounded-full" style={{ background: h.online ? "#4fd1b0" : "#ff6b5e" }} />
                   {h.online ? "на связи" : "не в сети"}

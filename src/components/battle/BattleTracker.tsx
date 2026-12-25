@@ -120,7 +120,7 @@ function Focus({
         </div>
         {sheet && (
           <Link href={sheet} target="_blank" className="btn">
-            <Ico n="file" /> Лист
+            <Ico n={c.kind === "hero" ? "person" : "file"} /> {c.kind === "hero" ? "Герой" : "Лист"}
           </Link>
         )}
         <button type="button" className="btn btn-ghost" onClick={onDuplicate} title="Добавить ещё одного такого же">

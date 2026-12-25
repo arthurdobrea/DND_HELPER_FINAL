@@ -196,7 +196,7 @@ export default async function StoryPage({ searchParams }: PageProps<"/story">) {
               </dl>
             )}
             <Link href={`/characters/${hero}`} className="mt-2 inline-block text-xs text-accent hover:underline">
-              Открыть лист →
+              Открыть героя →
             </Link>
           </details>
         )}

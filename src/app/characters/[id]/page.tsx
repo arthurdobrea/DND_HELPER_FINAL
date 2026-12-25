@@ -2,17 +2,15 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
-import { requireWorld } from "@/lib/world";
 import { normalizeSheet } from "@/lib/character";
 import { CharacterSheet } from "@/components/character/CharacterSheet";
 import { SpellSideCards, type SideGroup } from "@/components/character/SpellSideCards";
 import { AutoTranslate } from "@/components/translate/AutoTranslate";
-import { getSpells, type Spell } from "@/lib/catalog";
-import { resolveSheetSpells } from "@/lib/sheet-spells";
-import { localizeMany } from "@/lib/translate/view";
+import { sheetSpellGroups } from "@/lib/sheet-spell-groups";
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/meta";
-import { getCurrentWorld } from "@/lib/world";
+import { getCurrentWorld, requireWorld } from "@/lib/world";
+import { isAppHero } from "@/lib/heroes";
 import { CharacterLocations } from "@/components/story/CharacterLocations";
 
 export async function generateMetadata({ params }: PageProps<"/characters/[id]">): Promise<Metadata> {
@@ -38,27 +36,10 @@ export default async function CharacterPage({ params }: PageProps<"/characters/[
   if (row.kind === "npc") redirect(`/npcs/${row.id}`);
 
   const sheet = normalizeSheet(JSON.parse(row.data));
+  // Герой из приложения игрока: лист ведёт телефон, у мастера для него своя страница. Лист остаётся тем, кого мастер ведёт сам.
+  if (isAppHero(row.id, sheet)) redirect(`/heroes/${row.id}`);
 
-  // Магия с листа: каждое заклинание — карточкой с описанием по бокам от листа (как способности NPC).
-  const entries = resolveSheetSpells(sheet.spells, await getSpells().catch(() => []));
-  const found = entries.filter((e) => e.spell).map((e) => e.spell!);
-  const loc = localizeMany("spell", found, "ru");
-  const localized = new Map(found.map((s, i) => [s.key, loc.entries[i]]));
-  const groups: SideGroup[] = sheet.spells
-    .map((_, level) => ({
-      level,
-      slots: level > 0 ? sheet.slots[level - 1].max : 0,
-      items: entries
-        .filter((e) => e.level === level)
-        .map((e) => {
-          const spell = e.spell ? localized.get(e.spell.key) : null;
-          // Служебное поле поиска не нужно браузеру — не передаём.
-          const { haystack: _h, ...rest } = spell ?? ({} as Spell);
-          void _h;
-          return { name: e.name, spell: spell ? rest : null };
-        }),
-    }))
-    .filter((g) => g.items.length > 0);
+  const { groups, loc } = await sheetSpellGroups(sheet);
 
   // Делим группы кругов на две колонки примерно поровну, не разрывая круг.
   const total = groups.reduce((n, g) => n + g.items.length, 0);
