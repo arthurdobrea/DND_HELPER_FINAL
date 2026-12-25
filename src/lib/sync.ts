@@ -9,7 +9,7 @@ import { DATA_DIR } from "@/lib/config";
 import { getDb, schema } from "@/lib/db";
 import { normalizeSheet, type CharacterSheet } from "@/lib/character";
 import { CORS_HEADERS } from "@/lib/sync-cors";
-import { ordered, sideOf, type Battle } from "@/lib/battle";
+import { enemyView, isEnemy, ordered, sideOf, type Battle } from "@/lib/battle";
 import { readGifts } from "@/lib/gifts";
 import { readCreatureGifts } from "@/lib/creature-gifts";
 import { readHours } from "@/lib/world-time";
@@ -126,7 +126,7 @@ export function mergeSheet(existing: unknown, patch: unknown): CharacterSheet {
   });
 }
 
-/** Бой для игроков: порядок ходов и чей ход. Хиты — только героев, у монстров не показываем. */
+/** Бой для игроков: порядок ходов и чей ход. Хиты — только героев; у врагов вместо имени «Цель N» и полученный урон. */
 export function battleView(b: Battle, updatedAt: Date | null) {
   return {
     started: b.started,
@@ -143,6 +143,7 @@ export function battleView(b: Battle, updatedAt: Date | null) {
       active: c.id === b.activeId,
       down: c.hp <= 0,
       ...(c.kind === "hero" ? { hp: c.hp, hpMax: c.hpMax } : {}),
+      ...(isEnemy(c) ? enemyView(c) : {}),
     })),
   };
 }
