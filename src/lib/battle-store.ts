@@ -44,6 +44,6 @@ export function pushMonsters(b: Battle, m: MonsterStats, count: number): boolean
       type: m.type,
       loot: null,
     });
-  b.combatants = numberEnemies(b.combatants);
+  b.combatants = numberEnemies(b).combatants;
   return true;
 }

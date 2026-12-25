@@ -33,10 +33,13 @@ export type Combatant = {
 
 export const sideOf = (c: Pick<Combatant, "kind" | "side">): "ally" | "enemy" => c.side ?? (c.kind === "monster" ? "enemy" : "ally");
 
-export const isEnemy = (c: Pick<Combatant, "kind" | "side">) => sideOf(c) === "enemy";
+export const isEnemy = (c: Pick<Combatant, "kind" | "side">) => c.kind !== "hero" && sideOf(c) === "enemy";
 
-/** Имя для списков и телефонов игроков: у врага впереди номер фигурки — «№3 Goblin». */
+/** Имя для мастера: у врага впереди номер фигурки — «№3 Goblin». */
 export const titleOf = (c: Pick<Combatant, "name" | "num">) => (c.num ? `№${c.num} ${c.name}` : c.name);
+
+/** Враг глазами игрока: имени нет, только «Цель N» (N — номер фигурки), и сколько урона он получил. */
+export const enemyView = (c: Pick<Combatant, "num" | "hp" | "hpMax">) => ({ name: `Цель ${c.num}`, damage: Math.max(0, c.hpMax - Math.max(0, c.hp)) });
 
 export type Battle = {
   /** Начат: игроки видят бой на телефонах. Ходов и раундов нет — их ведёт мастер за столом. */
@@ -62,17 +65,13 @@ export function ordered(list: Combatant[]): Combatant[] {
   });
 }
 
-/** Врагам — номера фигурок (новым — наименьший свободный) и никакой инициативы; у остальных номера нет. */
-export function numberEnemies(list: Combatant[]): Combatant[] {
-  const used = new Set(list.filter((c) => isEnemy(c) && c.num).map((c) => c.num));
-  let next = 1;
-  return list.map((c) => {
-    if (!isEnemy(c)) return c.num === undefined ? c : { ...c, num: undefined };
-    if (c.num) return c.init === null ? c : { ...c, init: null };
-    while (used.has(next)) next++;
-    used.add(next);
-    return { ...c, init: null, num: next };
-  });
+/**
+ * Врагам — номера фигурок и никакой инициативы; у остальных номера нет. Новому — следующий после последнего:
+ * номер даётся один раз и не сдвигается, когда других убирают, иначе у игроков съехали бы «Цели».
+ */
+export function numberEnemies(b: Battle): Battle {
+  let last = Math.max(0, ...b.combatants.map((c) => (isEnemy(c) ? (c.num ?? 0) : 0)));
+  return { ...b, combatants: b.combatants.map((c) => (isEnemy(c) ? { ...c, init: null, num: c.num || ++last } : { ...c, num: undefined })) };
 }
 
 /** Поставить врагу номер фигурки. Номер занят другим врагом — они меняются номерами. */
@@ -120,9 +119,9 @@ export function sanitizeBattle(raw: unknown): Battle {
   const str = (v: unknown, n: number) => String(v ?? "").slice(0, n);
   const coins = (c: Partial<Coins> | undefined): Coins => ({ cp: num(c?.cp), sp: num(c?.sp), ep: num(c?.ep), gp: num(c?.gp), pp: num(c?.pp) });
   const list = Array.isArray(b.combatants) ? b.combatants.slice(0, 60) : [];
-  return {
+  return numberEnemies({
     started: !!b.started,
-    combatants: numberEnemies(list.map((c) => ({
+    combatants: list.map((c) => ({
       id: str(c.id, 20) || uid(),
       kind: c.kind === "hero" || c.kind === "npc" ? c.kind : "monster",
       name: str(c.name, 80) || "Без имени",
@@ -152,6 +151,6 @@ export function sanitizeBattle(raw: unknown): Battle {
             trophies: (Array.isArray(c.loot.trophies) ? c.loot.trophies : []).slice(0, 10).map((t) => str(t, 120)),
           }
         : null,
-    }))),
-  };
+    })),
+  });
 }

@@ -504,8 +504,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
   }
 
   function update(fn: (b: Battle) => Battle) {
-    const changed = fn(latest.current);
-    const next = { ...changed, combatants: numberEnemies(changed.combatants) };
+    const next = numberEnemies(fn(latest.current));
     latest.current = next;
     setBattle(next);
     dirty.current = true;
