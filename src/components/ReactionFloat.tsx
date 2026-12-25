@@ -17,7 +17,7 @@ export function ReactionFloat() {
       ws = new WebSocket(`ws://${location.hostname}:${process.env.NEXT_PUBLIC_WS_PORT ?? 3001}/`);
       ws.onmessage = (e) => {
         const m = JSON.parse(String(e.data));
-        if (m.type === "battle") window.dispatchEvent(new Event("dnd:battle")); // верхняя панель покажет, чей ход
+        if (m.type === "battle") window.dispatchEvent(new Event("dnd:battle")); // верхняя панель обновит сводку боя
         if (m.type !== "reaction") return;
         const pop = { id: n++, name: String(m.name), text: String(m.text), x: Math.round(Math.random() * 60 - 30) };
         setPops((p) => [...p, pop]);

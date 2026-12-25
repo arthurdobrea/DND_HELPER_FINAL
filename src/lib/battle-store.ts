@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { d20, emptyBattle, mod, numberedName, ordered, sanitizeBattle, uid, type Battle } from "@/lib/battle";
+import { emptyBattle, mod, numberEnemies, sanitizeBattle, uid, type Battle } from "@/lib/battle";
 import { getDb, schema } from "@/lib/db";
 
 /** Текущий бой мира; битое состояние — пустой бой. */
@@ -13,16 +13,16 @@ export function readBattle(worldId: number): Battle {
 }
 
 /** Коротко о бое для верхней панели и «Стола мастера»; null — боя нет. */
-export type BattleBrief = { started: boolean; round: number; active: string | null; count: number };
+export type BattleBrief = { started: boolean; count: number };
 export function battleBrief(b: Battle): BattleBrief | null {
   if (b.combatants.length === 0) return null;
-  return { started: b.started, round: b.round, active: ordered(b.combatants).find((c) => c.id === b.activeId)?.name ?? null, count: b.combatants.length };
+  return { started: b.started, count: b.combatants.length };
 }
 
 export const MAX_COMBATANTS = 60;
 type MonsterStats = { key: string; name: string; dex: number; ac: number; hp: number; cr: number; type: string };
 
-/** Добавляет существ к бою; в идущем бою они сразу получают инициативу. false — не помещаются. */
+/** Добавляет врагов к бою, каждому — свободный номер фигурки. false — не помещаются. */
 export function pushMonsters(b: Battle, m: MonsterStats, count: number): boolean {
   const n = Math.min(20, Math.max(1, Math.floor(Number(count) || 1)));
   if (b.combatants.length + n > MAX_COMBATANTS) return false;
@@ -30,10 +30,10 @@ export function pushMonsters(b: Battle, m: MonsterStats, count: number): boolean
     b.combatants.push({
       id: uid(),
       kind: "monster",
-      name: numberedName(m.name, b.combatants, n > 1),
+      name: m.name,
       refKey: m.key,
       sheetId: 0,
-      init: b.started ? d20() + mod(m.dex) : null,
+      init: null,
       dex: mod(m.dex),
       ac: m.ac,
       hp: m.hp,
@@ -44,5 +44,6 @@ export function pushMonsters(b: Battle, m: MonsterStats, count: number): boolean
       type: m.type,
       loot: null,
     });
+  b.combatants = numberEnemies(b.combatants);
   return true;
 }

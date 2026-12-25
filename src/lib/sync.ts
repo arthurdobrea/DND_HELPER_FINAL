@@ -9,7 +9,7 @@ import { DATA_DIR } from "@/lib/config";
 import { getDb, schema } from "@/lib/db";
 import { normalizeSheet, type CharacterSheet } from "@/lib/character";
 import { CORS_HEADERS } from "@/lib/sync-cors";
-import { ordered, sideOf, type Battle } from "@/lib/battle";
+import { ordered, sideOf, titleOf, type Battle } from "@/lib/battle";
 import { readGifts } from "@/lib/gifts";
 import { readCreatureGifts } from "@/lib/creature-gifts";
 import { readHours } from "@/lib/world-time";
@@ -126,21 +126,18 @@ export function mergeSheet(existing: unknown, patch: unknown): CharacterSheet {
   });
 }
 
-/** Бой для игроков: порядок ходов и чей ход. Хиты — только героев, у монстров не показываем. */
+/** Бой для игроков: кто участвует. Ходов и раундов нет: их ведёт мастер за столом. У врагов вместо инициативы номер фигурки в имени: «№3 Goblin». Хиты — только героев, у монстров не показываем. */
 export function battleView(b: Battle, updatedAt: Date | null) {
   return {
     started: b.started,
-    round: b.round,
-    activeId: b.activeId,
     updatedAt: updatedAt?.getTime() ?? 0,
     order: ordered(b.combatants).map((c) => ({
       id: c.id,
-      name: c.name,
+      name: titleOf(c),
       kind: c.kind,
       side: sideOf(c),
       init: c.init,
       sheetId: c.sheetId,
-      active: c.id === b.activeId,
       down: c.hp <= 0,
       ...(c.kind === "hero" ? { hp: c.hp, hpMax: c.hpMax } : {}),
     })),

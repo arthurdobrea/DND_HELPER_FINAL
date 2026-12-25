@@ -68,7 +68,7 @@ export default async function TablePage() {
           <h1 className="font-display text-[clamp(2.1rem,4.4vw,3.2rem)] leading-none [text-shadow:0_1px_14px_#12060f]">{world.name}</h1>
           <p className="mt-2 mb-4 text-lg [text-shadow:0_1px_10px_#12060f]">
             {place ? <>Партия здесь: {place.name}. </> : world.description ? `${world.description}. ` : ""}
-            {battle?.started ? `Идёт ${battle.round}-й раунд, ходит ${battle.active ?? "—"}.` : ""}
+            {battle?.started ? `Идёт бой, участников: ${battle.count}.` : ""}
           </p>
           <div className="flex flex-wrap gap-2">
             <Link href={battle ? "/battle" : "/encounters"} className="btn btn-primary min-h-11 px-4">

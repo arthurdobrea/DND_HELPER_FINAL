@@ -36,8 +36,8 @@ import { resolveMonster } from "@/lib/custom-monsters";
 import { notifyBattle, notifyHero } from "@/lib/live";
 import { changedKeys, noteMasterEdit } from "@/lib/master-edits";
 import { applyDamage, applyHeal, emptySheet, initiative, normalizeSheet, type CharacterSheet } from "@/lib/character";
-import { nextTurn, emptyBattle, sanitizeBattle, uid, type Battle, type Combatant, type Loot } from "@/lib/battle";
-import { MAX_COMBATANTS, battleBrief, pushMonsters, readBattle, type BattleBrief } from "@/lib/battle-store";
+import { emptyBattle, sanitizeBattle, uid, type Battle, type Combatant, type Loot } from "@/lib/battle";
+import { MAX_COMBATANTS, pushMonsters, readBattle } from "@/lib/battle-store";
 import { rollLoot as rollMonsterLoot } from "@/lib/battle-loot";
 
 // ---------- Авторизация ----------
@@ -618,15 +618,6 @@ export async function saveBattle(state: Battle) {
   notifyBattle();
 }
 
-/** Передать ход из верхней панели (на любой странице). Возвращает, кто ходит теперь. */
-export async function advanceBattle(): Promise<BattleBrief | null> {
-  const world = await requireWorld();
-  const next = nextTurn(readBattle(world.id));
-  if (next.combatants.length === 0) return null;
-  await saveBattle(next);
-  return battleBrief(next);
-}
-
 /** Существо бестиария, Кузницы или сборщика — в текущий бой; затем открывает трекер. Ошибка — текст. */
 export async function addToBattle(key: string, count: number): Promise<string | undefined> {
   const world = await requireWorld();
@@ -642,7 +633,7 @@ export async function addToBattle(key: string, count: number): Promise<string | 
   redirect("/battle");
 }
 
-/** Свежее состояние боя: трекер сверяется с ним при открытии (ход могли передать с другой страницы). */
+/** Свежее состояние боя: трекер сверяется с ним при открытии (бой могли изменить с другой страницы). */
 export async function loadBattle(): Promise<Battle> {
   const world = await requireWorld();
   return readBattle(world.id);
@@ -697,7 +688,7 @@ export async function startBattleFromMonsters(picks: { key: string; count: numbe
       combatants.push({
         id: uid(),
         kind: "monster",
-        name: count > 1 ? `${m.name} ${i + 1}` : m.name,
+        name: m.name,
         refKey: m.key,
         sheetId: 0,
         init: null,

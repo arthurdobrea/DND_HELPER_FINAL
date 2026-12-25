@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { advanceBattle, logout } from "@/app/actions";
+import { useEffect, useRef, useState } from "react";
+import { logout } from "@/app/actions";
 import { Dice } from "@/components/Dice";
 import { Ico, type IcoName } from "@/components/Ico";
 import type { BattleBrief } from "@/lib/battle-store";
@@ -89,10 +89,9 @@ function Palette({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Чей ход: видно на любой странице, кроме самого боя (там свои кнопки). */
+/** Бой собран или идёт: видно на любой странице, кроме самого боя. */
 function BattleStrip({ initial, path }: { initial: BattleBrief | null; path: string }) {
   const [b, setB] = useState(initial);
-  const [pending, start] = useTransition();
   useEffect(() => {
     if (path === "/battle") return;
     const load = () =>
@@ -108,16 +107,10 @@ function BattleStrip({ initial, path }: { initial: BattleBrief | null; path: str
   return (
     <>
       <Link href="/battle" className="hidden max-w-56 leading-tight sm:block">
-        <span className="block truncate text-xs text-muted">{b.started ? `Раунд ${b.round}, ходит` : "Бой собран"}</span>
-        <span className="block truncate font-bold">{b.started ? (b.active ?? "—") : `Участников: ${b.count}`}</span>
+        <span className="block truncate text-xs text-muted">{b.started ? "Идёт бой" : "Бой собран"}</span>
+        <span className="block truncate font-bold">Участников: {b.count}</span>
       </Link>
-      {b.started ? (
-        <button type="button" className="btn btn-primary" disabled={pending} title={`Следующий ход (сейчас ${b.active ?? "—"})`} onClick={() => start(async () => setB(await advanceBattle()))}>
-          Дальше
-        </button>
-      ) : (
-        <Link href="/battle" className="btn btn-primary">В бой</Link>
-      )}
+      <Link href="/battle" className="btn btn-primary">В бой</Link>
     </>
   );
 }

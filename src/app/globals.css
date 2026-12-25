@@ -140,6 +140,12 @@ summary {
   .seg > [data-on="true"] {
     @apply bg-panel-2 text-text;
   }
+  /* Враг в бою: красная подложка. */
+  .foe {
+    background: color-mix(in srgb, var(--blood) 30%, var(--panel));
+    --border: color-mix(in srgb, var(--blood) 60%, var(--panel));
+    --muted: #e8cdc9;
+  }
   .row-link {
     @apply flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-white/5;
   }

@@ -14,14 +14,15 @@ import {
   addCoins,
   coinsText,
   coinsToGp,
+  emptyBattle,
   isDown,
-  nextTurn,
+  isEnemy,
   noCoins,
-  numberedName,
-  sideOf,
+  numberEnemies,
+  setNumber,
   ordered,
   rollInitiative,
-  startBattle,
+  titleOf,
   uid,
   type Battle,
   type Combatant,
@@ -37,43 +38,41 @@ type Hit = { key: string; name: string; type: string; typeLabel: string; cr: num
 const CR_STEPS = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)];
 const crText = (v: number) => (v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
 
-const d20 = () => 1 + Math.floor(Math.random() * 20);
-
-// ---------- Порядок ходов ----------
+// ---------- Список участников ----------
 
 const KIND_ICON = { hero: "person", npc: "mask", monster: "claw" } as const;
 
-/** Строка порядка ходов. Тот, кто ходит, залит бирюзовым; выбранный (открыт в центре) подсвечен. */
-function OrderRow({ c, active, selected, onSelect }: { c: Combatant; active: boolean; selected: boolean; onSelect: () => void }) {
+/** Строка участника. Враг — на красном, с номером фигурки вместо инициативы. Выбранный (открыт в центре) обведён. */
+function OrderRow({ c, selected, onSelect }: { c: Combatant; selected: boolean; onSelect: () => void }) {
   const down = isDown(c);
-  const ally = sideOf(c) === "ally";
+  const foe = isEnemy(c);
+  const soft = foe ? "text-text/80" : "text-muted";
   const pct = Math.max(0, Math.min(100, (Math.max(0, c.hp) / c.hpMax) * 100));
-  const state = down ? (c.kind === "monster" ? "повержен" : "без сознания") : c.conditions.join(", ") || c.note || (ally ? "союзник" : "враг");
+  const state = down ? (c.kind === "monster" ? "повержен" : "без сознания") : c.conditions.join(", ") || c.note || (foe ? "враг" : "союзник");
   return (
     <li>
       <button
         type="button"
         onClick={onSelect}
-        aria-current={active ? "step" : undefined}
         aria-pressed={selected}
         className={`grid w-full grid-cols-[2.6rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[13px] px-3 py-2.5 text-left transition-colors ${
-          active ? "bg-accent text-on-accent" : selected ? "bg-panel-2" : "bg-panel hover:bg-panel-2/70"
-        } ${selected && active ? "ring-2 ring-text" : ""} ${down ? "opacity-55" : ""}`}
+          foe ? "foe hover:brightness-115" : selected ? "bg-panel-2" : "bg-panel hover:bg-panel-2/70"
+        } ${selected ? "ring-2 ring-text" : ""} ${down ? "opacity-55" : ""}`}
       >
-        <span className="text-center font-display text-[1.7rem] leading-none">{c.init ?? "—"}</span>
+        <span className="text-center font-display text-[1.7rem] leading-none">{foe ? c.num : (c.init ?? "—")}</span>
         <span className="min-w-0 leading-tight">
           <b className={`block truncate ${down ? "line-through" : ""}`}>{c.name}</b>
-          <span className={`flex items-center gap-1.5 text-sm ${active ? "text-on-accent/80" : "text-muted"}`}>
-            <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: ally ? "#6fb6ff" : "#ff6b5e", outline: active ? "2px solid #04231b" : undefined }} />
+          <span className={`flex items-center gap-1.5 text-sm ${soft}`}>
+            {!foe && <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: "#6fb6ff" }} />}
             <span className="truncate">{state}</span>
           </span>
         </span>
         <span className="font-bold">
           {Math.max(0, c.hp)}
-          <span className={`font-normal ${active ? "text-on-accent/80" : "text-muted"}`}> / {c.hpMax}</span>
+          <span className={`font-normal ${soft}`}> / {c.hpMax}</span>
         </span>
-        <span className={`col-start-2 col-end-4 h-1.5 overflow-hidden rounded-full ${active ? "bg-on-accent/20" : "bg-white/10"}`}>
-          <span className="block h-full rounded-full transition-[width]" style={{ width: `${pct}%`, backgroundColor: active ? "#04231b" : hpColor(pct) }} />
+        <span className={`col-start-2 col-end-4 h-1.5 overflow-hidden rounded-full ${foe ? "bg-black/35" : "bg-white/10"}`}>
+          <span className="block h-full rounded-full transition-[width]" style={{ width: `${pct}%`, backgroundColor: hpColor(pct) }} />
         </span>
       </button>
     </li>
@@ -85,17 +84,19 @@ function OrderRow({ c, active, selected, onSelect }: { c: Combatant; active: boo
 function Focus({
   c,
   onChange,
+  onNumber,
   onRemove,
   onDuplicate,
 }: {
   c: Combatant;
   onChange: (patch: Partial<Combatant>) => void;
+  onNumber: (n: number) => void;
   onRemove: () => void;
   onDuplicate: () => void;
 }) {
   const [amount, setAmount] = useState("");
   const n = Math.max(0, Math.floor(Number(amount) || 0));
-  const ally = sideOf(c) === "ally";
+  const ally = !isEnemy(c);
   const pct = Math.max(0, Math.min(100, (Math.max(0, c.hp) / c.hpMax) * 100));
   const sheet = c.kind === "npc" ? `/npcs/${c.sheetId}` : c.kind === "hero" ? `/characters/${c.sheetId}` : null;
   const apply = (sign: -1 | 1) => {
@@ -104,7 +105,7 @@ function Focus({
     setAmount("");
   };
   return (
-    <section className="card p-4 sm:p-5" aria-label={`Участник: ${c.name}`}>
+    <section className={`card p-4 sm:p-5 ${ally ? "" : "foe"}`} aria-label={`Участник: ${titleOf(c)}`}>
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto min-w-0">
           <h2 className="flex items-center gap-2.5 font-display text-[1.8rem] leading-tight">
@@ -125,7 +126,7 @@ function Focus({
         <button type="button" className="btn btn-ghost" onClick={onDuplicate} title="Добавить ещё одного такого же">
           Копия
         </button>
-        <button type="button" className="btn btn-ghost" onClick={() => onChange({ side: ally ? "enemy" : "ally" })}>
+        <button type="button" className="btn btn-ghost" onClick={() => onChange({ side: ally ? "enemy" : "ally", init: null })}>
           {ally ? "Во враги" : "В союзники"}
         </button>
         <button type="button" className="btn btn-ghost btn-danger" onClick={onRemove} title="Убрать из боя">
@@ -138,16 +139,35 @@ function Focus({
           {Math.max(0, c.hp)}
         </span>
         <span className="pb-1 text-lg text-muted">из {c.hpMax} хитов</span>
-        <label className="ml-auto flex items-center gap-2 pb-0.5 text-sm text-muted">
-          Инициатива
-          <input
-            value={c.init ?? ""}
-            onChange={(e) => onChange({ init: e.target.value.trim() === "" || isNaN(Number(e.target.value)) ? null : Math.round(Number(e.target.value)) })}
-            inputMode="numeric"
-            placeholder="—"
-            className="input h-11 w-16 px-1 py-0 text-center font-display text-xl text-text"
-          />
-        </label>
+        {ally ? (
+          <label className="ml-auto flex items-center gap-2 pb-0.5 text-sm text-muted">
+            Инициатива
+            <input
+              value={c.init ?? ""}
+              onChange={(e) => onChange({ init: e.target.value.trim() === "" || isNaN(Number(e.target.value)) ? null : Math.round(Number(e.target.value)) })}
+              inputMode="numeric"
+              placeholder="—"
+              className="input h-11 w-16 px-1 py-0 text-center font-display text-xl text-text"
+            />
+          </label>
+        ) : (
+          <label className="ml-auto flex items-center gap-2 pb-0.5 text-sm" title="Номер на фигурке. Если он занят другим врагом, они поменяются номерами">
+            Номер
+            <input
+              key={c.num}
+              defaultValue={c.num}
+              onFocus={(e) => e.target.select()}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              onBlur={(e) => {
+                const v = Math.floor(Number(e.target.value));
+                if (v >= 1 && v <= 999 && v !== c.num) onNumber(v);
+                else e.target.value = String(c.num ?? "");
+              }}
+              inputMode="numeric"
+              className="input h-11 w-16 px-1 py-0 text-center font-display text-xl text-text"
+            />
+          </label>
+        )}
       </div>
       <HpBar hp={Math.max(0, c.hp)} max={c.hpMax} className="mt-3" />
 
@@ -192,7 +212,7 @@ function Focus({
       </div>
       <label className="mt-4 block">
         <span className="mb-1 block text-sm text-muted">Заметка</span>
-        <input value={c.note} onChange={(e) => onChange({ note: e.target.value })} placeholder="Позиция, эффект, сколько раундов" maxLength={300} className="input w-full" />
+        <input value={c.note} onChange={(e) => onChange({ note: e.target.value })} placeholder="Позиция, эффект, сколько ещё действует" maxLength={300} className="input w-full" />
       </label>
     </section>
   );
@@ -461,7 +481,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(0);
 
-  // Ход могли передать с другой страницы, а браузер — показать сохранённую копию этой: сверяемся с сервером.
+  // Бой могли изменить с другой страницы, а браузер — показать сохранённую копию этой: сверяемся с сервером.
   useEffect(() => {
     let stale = false;
     loadBattle()
@@ -484,7 +504,8 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
   }
 
   function update(fn: (b: Battle) => Battle) {
-    const next = fn(latest.current);
+    const changed = fn(latest.current);
+    const next = { ...changed, combatants: numberEnemies(changed.combatants) };
     latest.current = next;
     setBattle(next);
     dirty.current = true;
@@ -514,26 +535,15 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
 
   function add(items: Omit<Combatant, "id">[]) {
     update((b) => {
-      let list = b.combatants;
-      const many = items.length > 1 && items.every((i) => i.kind === "monster" && i.refKey === items[0].refKey);
-      for (const it of items) {
-        const name = it.kind === "monster" ? numberedName(it.name, list, many) : it.name;
-        // В идущем бою новый монстр сразу получает инициативу.
-        const init = it.init ?? (b.started && it.kind !== "hero" ? d20() + it.dex : null);
-        list = [...list, { ...it, name, init, id: uid() }];
-      }
-      return { ...b, combatants: list };
+      const next = { ...b, combatants: [...b.combatants, ...items.map((it) => ({ ...it, id: uid() }))] };
+      // В идущем бою новый союзник (не герой) сразу получает инициативу; номера врагам раздаёт update.
+      return b.started ? rollInitiative(next, "allies") : next;
     });
   }
 
   const list = ordered(battle.combatants);
-  const active = list.find((c) => c.id === battle.activeId);
-  // В центре — выбранный участник; пока никого не выбрали, тот, чей ход.
-  const focus = list.find((c) => c.id === picked) ?? active ?? list[0];
-  const step = () => {
-    setPicked(null);
-    update(nextTurn);
-  };
+  // В центре — выбранный участник; пока никого не выбрали, первый в списке.
+  const focus = list.find((c) => c.id === picked) ?? list[0];
   const fallen = battle.combatants.filter((c) => c.kind === "monster" && isDown(c));
   const heroCount = battle.combatants.filter((c) => c.kind === "hero").length;
   const xp = fallen.reduce((n, c) => n + xpForCr(c.cr), 0);
@@ -601,19 +611,16 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
         title="Бой"
         sub={
           <>
-            {battle.started ? `Раунд ${battle.round}${active ? `, ходит ${active.name}` : ""}. ` : "Бой ещё не начат. "}
-            Врагов на ногах: {list.filter((c) => sideOf(c) === "enemy" && !isDown(c)).length}. <span className="text-sm">{saved ? "Сохранено" : "Сохраняю…"}</span>
+            {battle.started ? "Бой идёт. " : "Бой ещё не начат, игроки его не видят. "}
+            Врагов на ногах: {list.filter((c) => isEnemy(c) && !isDown(c)).length}. <span className="text-sm">{saved ? "Сохранено" : "Сохраняю…"}</span>
           </>
         }
       >
         <button type="button" className="btn min-h-11" onClick={openAdd}>
           <Ico n="plus" /> Добавить
         </button>
-        <button type="button" className="btn min-h-11" onClick={() => update((b) => rollInitiative(b, "monsters"))} title="Бросить d20 + ловкость тем монстрам и NPC, у кого инициативы ещё нет">
-          <Ico n="dice" /> Монстрам
-        </button>
-        <button type="button" className="btn min-h-11" onClick={() => update((b) => rollInitiative(b, "all"))} title="Перебросить инициативу всем, включая героев">
-          <Ico n="dice" /> Всем
+        <button type="button" className="btn min-h-11" onClick={() => update((b) => rollInitiative(b, "all"))} title="Бросить d20 + ловкость героям и союзникам. Врагам не бросается: у них номера">
+          <Ico n="dice" /> Инициатива
         </button>
         <button
           type="button"
@@ -623,7 +630,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
             confirm("Закончить бой и очистить трекер?") &&
             start(async () => {
               await clearBattle();
-              latest.current = { started: false, round: 1, activeId: null, combatants: [] };
+              latest.current = emptyBattle();
               setBattle(latest.current);
               dirty.current = false;
             })
@@ -631,21 +638,17 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
         >
           Закончить
         </button>
-        {battle.started ? (
-          <button type="button" className="btn btn-primary min-h-11 px-5 text-base" onClick={step}>
-            Следующий ход
-          </button>
-        ) : (
-          <button type="button" className="btn btn-primary min-h-11 px-5 text-base" onClick={() => update((b) => startBattle(rollInitiative(b, "monsters")))}>
+        {!battle.started && (
+          <button type="button" className="btn btn-primary min-h-11 px-5 text-base" onClick={() => update((b) => ({ ...rollInitiative(b, "allies"), started: true }))} title="Показать бой игрокам на телефонах">
             Начать бой
           </button>
         )}
       </PageHead>
 
       <div className="grid items-start gap-4 md:grid-cols-[minmax(17rem,4fr)_minmax(0,7fr)] xl:grid-cols-[minmax(18rem,4fr)_minmax(0,7fr)_minmax(15rem,3fr)]">
-        <ol className="space-y-1.5" aria-label="Порядок ходов">
+        <ol className="space-y-1.5" aria-label="Участники боя">
           {list.map((c) => (
-            <OrderRow key={c.id} c={c} active={battle.started && c.id === battle.activeId} selected={focus?.id === c.id} onSelect={() => {
+            <OrderRow key={c.id} c={c} selected={focus?.id === c.id} onSelect={() => {
                 setPicked(c.id);
                 // На телефоне карточка участника ниже списка: показываем её сразу
                 if (window.innerWidth < 768) requestAnimationFrame(() => focusRef.current?.scrollIntoView({ block: "start" }));
@@ -660,16 +663,13 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
                 key={focus.id}
                 c={focus}
                 onChange={(p) => ("hp" in p && typeof p.hp === "number" ? setHp(focus, p.hp) : patch(focus.id, p))}
+                onNumber={(n) => update((b) => setNumber(b, focus.id, n))}
                 onRemove={() => {
-                  if (!confirm(`Убрать «${focus.name}» из боя?`)) return;
+                  if (!confirm(`Убрать «${titleOf(focus)}» из боя?`)) return;
                   setPicked(null);
-                  // Уходит тот, чей ход: ход сразу переходит дальше, а не пропадает.
-                  update((b) => {
-                    const next = b.started && b.activeId === focus.id ? nextTurn(b) : b;
-                    return { ...next, combatants: next.combatants.filter((x) => x.id !== focus.id), activeId: next.activeId === focus.id ? null : next.activeId };
-                  });
+                  update((b) => ({ ...b, combatants: b.combatants.filter((x) => x.id !== focus.id) }));
                 }}
-                onDuplicate={() => add([{ ...focus, name: focus.name.replace(/ \d+$/, ""), init: null, loot: null, hp: focus.hpMax, conditions: [], note: "" }])}
+                onDuplicate={() => add([{ ...focus, num: undefined, init: null, loot: null, hp: focus.hpMax, conditions: [], note: "" }])}
               />
               {focus.kind !== "hero" && focus.refKey && <MonsterDetail monsterKey={focus.refKey} />}
             </>
@@ -702,7 +702,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
         {fallen.map((c) => (
           <div key={c.id} className="card p-3">
             <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate font-display text-base"><Ico e="☠" /> {c.name}</span>
+              <span className="min-w-0 flex-1 truncate font-display text-base"><Ico e="☠" /> {titleOf(c)}</span>
               <button
                 type="button"
                 className="btn px-2 py-0.5 text-xs"

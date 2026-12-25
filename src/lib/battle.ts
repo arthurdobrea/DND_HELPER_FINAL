@@ -14,7 +14,10 @@ export type Combatant = {
   refKey: string;
   /** id листа персонажа (герой или NPC) — для ссылки на лист; 0, если нет. */
   sheetId: number;
+  /** Инициатива — только у героев и союзников; у врагов всегда null, у них номера. */
   init: number | null;
+  /** Номер фигурки на столе — только у врагов. */
+  num?: number;
   dex: number;
   ac: number;
   hp: number;
@@ -30,14 +33,18 @@ export type Combatant = {
 
 export const sideOf = (c: Pick<Combatant, "kind" | "side">): "ally" | "enemy" => c.side ?? (c.kind === "monster" ? "enemy" : "ally");
 
+export const isEnemy = (c: Pick<Combatant, "kind" | "side">) => sideOf(c) === "enemy";
+
+/** Имя для списков и телефонов игроков: у врага впереди номер фигурки — «№3 Goblin». */
+export const titleOf = (c: Pick<Combatant, "name" | "num">) => (c.num ? `№${c.num} ${c.name}` : c.name);
+
 export type Battle = {
+  /** Начат: игроки видят бой на телефонах. Ходов и раундов нет — их ведёт мастер за столом. */
   started: boolean;
-  round: number;
-  activeId: string | null;
   combatants: Combatant[];
 };
 
-export const emptyBattle = (): Battle => ({ started: false, round: 1, activeId: null, combatants: [] });
+export const emptyBattle = (): Battle => ({ started: false, combatants: [] });
 
 export const CONDITIONS = [
   "Ослеплён", "Очарован", "Оглох", "Напуган", "Схвачен", "Недееспособен", "Невидим", "Парализован",
@@ -46,60 +53,52 @@ export const CONDITIONS = [
 
 export const isDown = (c: Combatant) => c.hp <= 0;
 
-/** Порядок ходов: по инициативе (убывание), затем по ловкости, затем по имени. Без инициативы — в конце. */
+/** Порядок в списке: герои и союзники по инициативе (затем по ловкости и имени), за ними враги по номерам фигурок. */
 export function ordered(list: Combatant[]): Combatant[] {
-  return [...list].sort(
-    (a, b) =>
-      (b.init ?? -Infinity) - (a.init ?? -Infinity) ||
-      b.dex - a.dex ||
-      a.name.localeCompare(b.name, "ru"),
-  );
+  return [...list].sort((a, b) => {
+    if (isEnemy(a) !== isEnemy(b)) return isEnemy(a) ? 1 : -1;
+    if (isEnemy(a)) return (a.num ?? 0) - (b.num ?? 0);
+    return (b.init ?? -Infinity) - (a.init ?? -Infinity) || b.dex - a.dex || a.name.localeCompare(b.name, "ru");
+  });
+}
+
+/** Врагам — номера фигурок (новым — наименьший свободный) и никакой инициативы; у остальных номера нет. */
+export function numberEnemies(list: Combatant[]): Combatant[] {
+  const used = new Set(list.filter((c) => isEnemy(c) && c.num).map((c) => c.num));
+  let next = 1;
+  return list.map((c) => {
+    if (!isEnemy(c)) return c.num === undefined ? c : { ...c, num: undefined };
+    if (c.num) return c.init === null ? c : { ...c, init: null };
+    while (used.has(next)) next++;
+    used.add(next);
+    return { ...c, init: null, num: next };
+  });
+}
+
+/** Поставить врагу номер фигурки. Номер занят другим врагом — они меняются номерами. */
+export function setNumber(b: Battle, id: string, num: number): Battle {
+  const old = b.combatants.find((c) => c.id === id)?.num;
+  return { ...b, combatants: b.combatants.map((c) => (c.id === id ? { ...c, num } : isEnemy(c) && c.num === num ? { ...c, num: old } : c)) };
 }
 
 export const mod = (score: number) => Math.floor((score - 10) / 2);
 export const d20 = (rand: () => number = Math.random) => 1 + Math.floor(rand() * 20);
 
-/** Бросок инициативы: d20 + модификатор ловкости. only — кому бросать (по умолчанию тем, у кого её нет). */
-export function rollInitiative(b: Battle, scope: "monsters" | "all", rand: () => number = Math.random): Battle {
+/**
+ * Бросок инициативы: d20 + модификатор ловкости. "allies" — NPC и существам на стороне игроков, у кого её ещё нет;
+ * "all" — им и героям, заново. Врагам не бросаем: у них номера.
+ */
+export function rollInitiative(b: Battle, scope: "allies" | "all", rand: () => number = Math.random): Battle {
   return {
     ...b,
     combatants: b.combatants.map((c) => {
-      if (c.init !== null && scope === "monsters") return c;
-      if (scope === "monsters" && c.kind === "hero") return c;
+      if (isEnemy(c) || (scope === "allies" && (c.init !== null || c.kind === "hero"))) return c;
       return { ...c, init: d20(rand) + c.dex };
     }),
   };
 }
 
-/** Начало боя: первый в порядке хода из тех, кто на ногах. */
-export function startBattle(b: Battle): Battle {
-  const first = ordered(b.combatants).find((c) => !isDown(c)) ?? ordered(b.combatants)[0];
-  return { ...b, started: true, round: 1, activeId: first?.id ?? null };
-}
-
-/** Следующий ход: пропускает павших; при переходе через конец списка начинается новый раунд. */
-export function nextTurn(b: Battle): Battle {
-  const list = ordered(b.combatants);
-  if (list.length === 0) return b;
-  const alive = list.filter((c) => !isDown(c));
-  if (alive.length === 0) return b;
-  const idx = list.findIndex((c) => c.id === b.activeId);
-  for (let step = 1; step <= list.length; step++) {
-    const raw = idx + step;
-    const i = raw % list.length;
-    // Прошли конец списка — начался новый раунд.
-    if (!isDown(list[i])) return { ...b, round: b.round + Math.floor(raw / list.length), activeId: list[i].id };
-  }
-  return b;
-}
-
 export const uid = () => Math.random().toString(36).slice(2, 10);
-
-/** Имя с номером: «Goblin 1», «Goblin 2» — если таких в бою уже несколько или добавляется сразу несколько. */
-export function numberedName(base: string, existing: Combatant[], addingMany: boolean): string {
-  const same = existing.filter((c) => c.name === base || c.name.startsWith(`${base} `)).length;
-  return addingMany || same > 0 ? `${base} ${same + 1}` : base;
-}
 
 /** Суммарные монеты в золотых. */
 export const coinsToGp = (c: Coins) => c.cp / 100 + c.sp / 10 + c.ep / 2 + c.gp + c.pp * 10;
@@ -123,15 +122,14 @@ export function sanitizeBattle(raw: unknown): Battle {
   const list = Array.isArray(b.combatants) ? b.combatants.slice(0, 60) : [];
   return {
     started: !!b.started,
-    round: Math.max(1, Math.min(999, Math.floor(num(b.round, 1)))),
-    activeId: typeof b.activeId === "string" ? b.activeId : null,
-    combatants: list.map((c) => ({
+    combatants: numberEnemies(list.map((c) => ({
       id: str(c.id, 20) || uid(),
       kind: c.kind === "hero" || c.kind === "npc" ? c.kind : "monster",
       name: str(c.name, 80) || "Без имени",
       refKey: str(c.refKey, 120),
       sheetId: Math.max(0, Math.floor(num(c.sheetId))),
       init: c.init === null || c.init === undefined ? null : Math.round(num(c.init)),
+      num: Math.max(0, Math.min(999, Math.floor(num(c.num)))) || undefined,
       dex: Math.round(num(c.dex)),
       ac: Math.max(0, Math.round(num(c.ac, 10))),
       hp: Math.max(-999, Math.round(num(c.hp))),
@@ -154,6 +152,6 @@ export function sanitizeBattle(raw: unknown): Battle {
             trophies: (Array.isArray(c.loot.trophies) ? c.loot.trophies : []).slice(0, 10).map((t) => str(t, 120)),
           }
         : null,
-    })),
+    }))),
   };
 }
