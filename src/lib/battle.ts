@@ -37,6 +37,14 @@ export type Battle = {
   combatants: Combatant[];
 };
 
+/** Враг глазами игрока: имени нет, только «Цель N» (номер — по порядку добавления), и сколько урона он получил. */
+export function enemyView(b: Battle, c: Combatant) {
+  const n = b.combatants.filter(isEnemy).findIndex((x) => x.id === c.id) + 1;
+  return { name: `Цель ${n}`, damage: Math.max(0, c.hpMax - Math.max(0, c.hp)) };
+}
+
+export const isEnemy = (c: Combatant) => c.kind !== "hero" && sideOf(c) === "enemy";
+
 export const emptyBattle = (): Battle => ({ started: false, round: 1, activeId: null, combatants: [] });
 
 export const CONDITIONS = [
