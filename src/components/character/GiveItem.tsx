@@ -1,7 +1,7 @@
 "use client";
 
 import { Ico, icoText } from "@/components/Ico";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { findCatalogItems, findCatalogMonsters, giveCreature, giveItem } from "@/app/actions";
 import type { HeroPick } from "@/lib/heroes";
 
@@ -79,33 +79,76 @@ export function GiveToHero({ heroId, heroName }: { heroId: number; heroName: str
   );
 }
 
-/** «🎁 Дать герою ▾» у вещи каталога или добычи: выбрать героя из приложения. onGiven — вещь ушла этому герою. */
+/**
+ * «🎁 Дать герою ▾» у вещи каталога или добычи: выбрать героя из приложения. onGiven — вещь ушла этому герою.
+ * Список — popover: он в верхнем слое страницы, поэтому его не обрезают прокручиваемые колонки и не накрывают соседние списки.
+ */
 export function GiveItemMenu({ itemKey, heroes, onGiven, label = "🎁 Дать герою", creature = false }: {
   itemKey: string; heroes: HeroPick[]; onGiven?: (hero: HeroPick) => void; label?: string; creature?: boolean;
 }) {
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
+
+  // Список стоит на месте, а страница под ним едет: при прокрутке и смене размера окна закрываем.
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (!(e.target instanceof Node && menu.current?.contains(e.target))) menu.current?.hidePopover();
+    };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
   if (heroes.length === 0) return null;
+
+  /** Под кнопкой, а если снизу тесно — над ней; за края экрана не выходит. */
+  const place = () => {
+    const el = menu.current;
+    const b = button.current?.getBoundingClientRect();
+    if (!el || !b) return;
+    const width = 224, gap = 4, edge = 8;
+    const below = window.innerHeight - b.bottom, above = b.top;
+    const down = below >= 260 || below >= above;
+    el.style.width = `${width}px`;
+    el.style.left = `${Math.max(edge, Math.min(b.left, window.innerWidth - width - edge))}px`;
+    el.style.top = down ? `${b.bottom + gap}px` : "auto";
+    el.style.bottom = down ? "auto" : `${window.innerHeight - b.top + gap}px`;
+    el.style.maxHeight = `${(down ? below : above) - gap - edge}px`;
+  };
+
   const give = (h: HeroPick) =>
     start(async () => {
       const err = creature ? await giveCreature(h.id, itemKey) : await giveItem(h.id, { key: itemKey, qty: 1 });
       setMsg(err ?? `Отдано: ${h.name}`);
-      if (!err) { setOpen(false); onGiven?.(h); }
+      if (!err) { menu.current?.hidePopover(); onGiven?.(h); }
     });
   return (
-    <span className="relative inline-block">
-      <button className="btn btn-primary text-xs" disabled={pending} onClick={() => setOpen(!open)}>{pending ? "…" : <>{icoText(label)} ▾</>}</button>
-      {open && (
-        <span className="absolute right-0 z-30 mt-1 block w-56 space-y-1 rounded-md border border-border bg-panel p-1 shadow-lg">
-          {heroes.map((h) => (
-            <button key={h.id} className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-panel-2" onClick={() => give(h)}>
-              <i className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: h.online ? "#4fd1b0" : "#ff6b5e" }} /> {h.name}
-              {!h.online && <span className="block text-xs text-muted">не в сети — получит при подключении</span>}
-            </button>
-          ))}
-        </span>
-      )}
+    <span className="inline-block">
+      <button className="btn btn-primary text-xs" ref={button} popoverTarget={id} disabled={pending}>{pending ? "…" : <>{icoText(label)} ▾</>}</button>
+      <div
+        ref={menu}
+        id={id}
+        popover="auto"
+        onBeforeToggle={(e) => e.newState === "open" && place()}
+        onToggle={(e) => setOpen(e.newState === "open")}
+        className="fixed right-auto m-0 space-y-1 overflow-y-auto rounded-md border border-border bg-panel p-1 text-text shadow-lg"
+      >
+        {heroes.map((h) => (
+          <button key={h.id} className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-panel-2" disabled={pending} onClick={() => give(h)}>
+            <i className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: h.online ? "#4fd1b0" : "#ff6b5e" }} /> {h.name}
+            {!h.online && <span className="block text-xs text-muted">не в сети — получит при подключении</span>}
+          </button>
+        ))}
+        {msg && <p className="px-2 py-1 text-xs text-muted">{msg}</p>}
+      </div>
       {msg && !open && <span className="ml-2 text-xs text-muted">{msg}</span>}
     </span>
   );

@@ -11,6 +11,10 @@ docker compose up -d             # обычный запуск
 docker compose down              # выключить
 ```
 
+**Сервер и приложение игрока одной кнопкой (Windows):** двойной щелчок по `run-all.bat`. Собирает и запускает сервер, веб-версию
+игрока (`/player`) и приложение в эмуляторе Android. Нужны Docker Desktop и Android Studio с виртуальным телефоном. Папку клиента
+`dnd-tracker` ищет рядом и в `IdeaProjects`; лежит в другом месте — впишите её в начале файла.
+
 Открыть http://localhost:3000, ключ по умолчанию — `changeme`.
 Свой ключ: создай файл `.env` рядом с `docker-compose.yml`:
 
