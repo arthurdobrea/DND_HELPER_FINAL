@@ -43,3 +43,11 @@ test("подписи", () => {
   assert.deepEqual(splitDamage("1-1 Bludgeoning"), { dice: "0", type: "дробящий" });
   assert.deepEqual(splitDamage(""), { dice: "", type: "" });
 });
+
+test("звери: кто в бою, показан один раз с текущими хитами", () => {
+  const lion = { name: "Lion", ac: 12, maxHp: 26, hp: 26, speeds: { WALK: 50 }, actions: [{ name: "Укус", attackBonus: 5, dice: "1d8+3", damageType: "Piercing", text: "…" }] };
+  const { creatures } = readHeroBag(file({ bestiary: [lion, { name: "Wolf", ac: 13, maxHp: 11, hp: 11 }], creatures: [{ ...lion, hp: 9 }] }), 2);
+  assert.deepEqual(creatures.map((c) => [c.name, c.hp, c.inBattle]), [["Lion", 9, true], ["Wolf", 11, false]]);
+  assert.equal(creatures[0].speeds, "ходьба 50 фт");
+  assert.equal(creatures[0].actions[0].gist, "+5 попасть, 1d8+3 колющий");
+});

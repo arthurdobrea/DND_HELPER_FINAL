@@ -925,7 +925,7 @@ export async function giveItem(heroId: number, input: GiveInput): Promise<string
   if (input.key) {
     const item = (await getItems()).find((i) => i.key === input.key);
     if (!item) return "Вещи нет в каталоге";
-    if (!addGift(pc.id, giftFromItem(localize("item", item, "ru").entry, qty))) return "У героя уже много неполученных вещей: пусть подключится";
+    if (!addGift(pc.id, giftFromItem(item, qty, localize("item", item, "ru").entry))) return "У героя уже много неполученных вещей: пусть подключится";
   } else {
     const name = String(input.name ?? "").trim().slice(0, 120);
     if (!name) return "Нужно название";
@@ -950,35 +950,35 @@ export async function giveCreature(heroId: number, key: string): Promise<string 
 }
 
 /** Поиск зверя в бестиарии для «Дать зверя»: до 12 совпадений по имени. */
-export async function findCatalogMonsters(q: string): Promise<{ key: string; name: string; cr: string }[]> {
+export async function findCatalogMonsters(q: string): Promise<{ key: string; name: string; cr: string; source: string }[]> {
   await requireWorld();
   const s = String(q ?? "").trim().toLowerCase();
   if (s.length < 2) return [];
-  return (await getMonsters()).filter((m) => m.name.toLowerCase().includes(s)).slice(0, 12).map((m) => ({ key: m.key, name: m.name, cr: m.crLabel }));
+  return (await getMonsters()).filter((m) => m.name.toLowerCase().includes(s)).slice(0, 12).map((m) => ({ key: m.key, name: m.name, cr: m.crLabel, source: m.source }));
 }
 
 // Индекс имён каталога (русские, если переведены, и английские): строится раз в минуту, а не на каждую букву поиска.
-let giftIdx: { at: number; rows: { key: string; name: string; rarity: string | null; hay: string }[] } | null = null;
+let giftIdx: { at: number; rows: { key: string; name: string; rarity: string | null; source: string; hay: string }[] } | null = null;
 async function giftIndex() {
   if (giftIdx && Date.now() - giftIdx.at < 60_000) return giftIdx.rows;
   const items = await getItems();
   const ru = lookupCached(items.map((i) => i.name));
   const rows = items.map((i) => {
     const name = ru.get(i.name) ?? i.name;
-    return { key: i.key, name, rarity: i.rarity, hay: `${name} ${i.name}`.toLowerCase() };
+    return { key: i.key, name, rarity: i.rarity, source: i.source, hay: `${name} ${i.name}`.toLowerCase() };
   });
   giftIdx = { at: Date.now(), rows };
   return rows;
 }
 
 /** Поиск вещи в каталоге для «Дать вещь»: до 12 совпадений по имени (русскому, если переведено). */
-export async function findCatalogItems(q: string): Promise<{ key: string; name: string; rarity: string | null }[]> {
+export async function findCatalogItems(q: string): Promise<{ key: string; name: string; rarity: string | null; source: string }[]> {
   await requireWorld();
   const s = String(q ?? "").trim().toLowerCase();
   if (s.length < 2) return [];
-  const out: { key: string; name: string; rarity: string | null }[] = [];
+  const out: { key: string; name: string; rarity: string | null; source: string }[] = [];
   for (const r of await giftIndex()) {
-    if (r.hay.includes(s)) out.push({ key: r.key, name: r.name, rarity: r.rarity });
+    if (r.hay.includes(s)) out.push({ key: r.key, name: r.name, rarity: r.rarity, source: r.source });
     if (out.length >= 12) break;
   }
   return out;

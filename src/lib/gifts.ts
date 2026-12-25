@@ -8,6 +8,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DATA_DIR } from "@/lib/config";
 import type { Item } from "@/lib/catalog";
+import { clientItem } from "@/lib/client-item";
 
 export type Gift = {
   id: string;
@@ -23,8 +24,9 @@ export type Gift = {
   damage: string;
   damageType: string;
   properties: string[];
-  /** Вещь передал другой герой (из приложения игрока): его имя и вещь целиком в формате приложения. */
+  /** Вещь передал другой герой (из приложения игрока): его имя. */
   from?: string;
+  /** Вещь целиком в формате приложения: от друга — как у него, из каталога — с эффектами и зарядами. Поля выше — для старых версий. */
   item?: unknown;
 };
 
@@ -67,13 +69,13 @@ const CATEGORY: Record<string, string> = {
   potion: "consumable", scroll: "consumable", ammunition: "consumable", poison: "consumable",
 };
 
-/** Вещь из каталога мастера в подарок. */
-export function giftFromItem(i: Item, qty: number): Omit<Gift, "id"> {
+/** Вещь из каталога мастера в подарок. i — как в каталоге, text — переведённые название и описание. */
+export function giftFromItem(i: Item, qty: number, text: Pick<Item, "name" | "desc"> = i): Omit<Gift, "id"> {
   const cat = CATEGORY[i.category] ?? (i.weapon ? "weapon" : i.armor ? "armor" : i.magic ? "magic" : "gear");
   return {
-    name: i.name,
+    name: text.name,
     qty,
-    desc: i.desc,
+    desc: text.desc,
     weight: i.weight ?? 0,
     costCp: Math.round((i.price ?? 0) * 100),
     category: cat,
@@ -81,6 +83,7 @@ export function giftFromItem(i: Item, qty: number): Omit<Gift, "id"> {
     damage: i.weapon?.damage ?? "",
     damageType: i.weapon?.damageType ?? "",
     properties: i.weapon?.properties.map((p) => p.name) ?? [],
+    item: clientItem(i, qty, text),
   };
 }
 

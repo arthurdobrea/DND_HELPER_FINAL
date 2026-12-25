@@ -132,7 +132,7 @@ summary {
     @apply border-text bg-text font-bold text-bg hover:text-bg;
   }
   .seg {
-    @apply flex gap-1 rounded-xl bg-well p-1;
+    @apply flex flex-wrap gap-1 rounded-xl bg-well p-1;
   }
   .seg > * {
     @apply flex-1 cursor-pointer rounded-[9px] px-3 py-1.5 text-center text-sm font-bold whitespace-nowrap text-muted hover:text-text;

@@ -31,7 +31,9 @@ export type BagItem = {
 };
 export type HeroResource = { name: string; max: number; left: number };
 export type HeroFeature = { name: string; text: string };
-export type HeroBag = { items: BagItem[]; resources: HeroResource[]; features: HeroFeature[]; concentration: string; exhaustion: number };
+/** Зверь или спутник героя: из «Мои существа» или уже в бою (тогда хиты текущие). */
+export type HeroCreature = { name: string; ac: number; hp: number; maxHp: number; inBattle: boolean; speeds: string; actions: { name: string; gist: string; text: string }[]; traits: HeroFeature[] };
+export type HeroBag = { creatures: HeroCreature[]; items: BagItem[]; resources: HeroResource[]; features: HeroFeature[]; concentration: string; exhaustion: number };
 
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw => (v && typeof v === "object" ? (v as Raw) : {});
@@ -94,6 +96,24 @@ function readItem(r: Raw): BagItem {
   };
 }
 
+const MOVE: Record<string, string> = { WALK: "ходьба", FLY: "полёт", SWIM: "плавание", CLIMB: "лазание", BURROW: "копание" };
+function readCreature(r: Raw, inBattle: boolean): HeroCreature {
+  return {
+    name: str(r.name),
+    ac: num(r.ac, 10),
+    hp: num(r.hp),
+    maxHp: num(r.maxHp),
+    inBattle,
+    speeds: Object.entries(obj(r.speeds)).map(([k, v]) => `${MOVE[k] ?? k.toLowerCase()} ${num(v)} фт`).join(", "),
+    actions: list(r.actions).map((a) => ({
+      name: str(a.name),
+      gist: [typeof a.attackBonus === "number" && `${signed(a.attackBonus)} попасть`, str(a.dice) && [str(a.dice), str(a.damageType) && damageType(str(a.damageType))].filter(Boolean).join(" ")].filter(Boolean).join(", "),
+      text: str(a.text),
+    })).filter((a) => a.name),
+    traits: list(r.traits).map((t) => ({ name: str(t.name), text: str(t.text) })).filter((t) => t.name),
+  };
+}
+
 /** null — файла нет или он не читается: тогда страница показывает снаряжение текстом из листа. */
 export function readHeroBag(file: string | undefined, prof: number): HeroBag | null {
   let c: Raw;
@@ -103,7 +123,10 @@ export function readHeroBag(file: string | undefined, prof: number): HeroBag | n
     return null;
   }
   if (!c.id) return null;
+  const fighting = list(c.creatures).filter((x) => str(x.name)).map((x) => readCreature(x, true));
   return {
+    // Кто уже в бою, того шаблон из «Мои существа» второй раз не показываем.
+    creatures: [...fighting, ...list(c.bestiary).filter((x) => str(x.name) && !fighting.some((f) => f.name === str(x.name))).map((x) => readCreature(x, false))],
     items: list(c.items).filter((i) => str(i.name)).map(readItem),
     resources: list(c.resources)
       .map((r) => {

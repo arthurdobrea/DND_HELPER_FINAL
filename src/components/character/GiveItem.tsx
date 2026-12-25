@@ -10,7 +10,7 @@ export function GiveToHero({ heroId, heroName }: { heroId: number; heroName: str
   const [open, setOpen] = useState(false);
   const [own, setOwn] = useState(false);
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<{ key: string; name: string; rarity: string | null }[]>([]);
+  const [found, setFound] = useState<{ key: string; name: string; rarity: string | null; source: string }[]>([]);
   const [pick, setPick] = useState<{ key: string; name: string } | null>(null);
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
@@ -58,10 +58,11 @@ export function GiveToHero({ heroId, heroName }: { heroId: number; heroName: str
             {found.map((i) => (
               <button
                 key={i.key}
-                className={`block w-full truncate rounded border px-2 py-1 text-left text-sm ${pick?.key === i.key ? "border-accent text-accent" : "border-border"}`}
+                className={`block w-full rounded border px-2 py-1 text-left text-sm leading-tight ${pick?.key === i.key ? "border-accent text-accent" : "border-border"}`}
                 onClick={() => setPick(i)}
               >
                 {i.name}
+                <span className="block text-xs text-muted">{i.source}</span>
               </button>
             ))}
           </div>
@@ -158,7 +159,7 @@ export function GiveItemMenu({ itemKey, heroes, onGiven, label = "🎁 Дать 
 export function GiveCreature({ heroId, heroName }: { heroId: number; heroName: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<{ key: string; name: string; cr: string }[]>([]);
+  const [found, setFound] = useState<{ key: string; name: string; cr: string; source: string }[]>([]);
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
 
@@ -185,8 +186,9 @@ export function GiveCreature({ heroId, heroName }: { heroId: number; heroName: s
       </div>
       <div className="max-h-40 space-y-1 overflow-y-auto">
         {found.map((m) => (
-          <button key={m.key} className="block w-full truncate rounded border border-border px-2 py-1 text-left text-sm" disabled={pending} onClick={() => give(m)}>
+          <button key={m.key} className="block w-full rounded border border-border px-2 py-1 text-left text-sm leading-tight" disabled={pending} onClick={() => give(m)}>
             {m.name} <span className="text-muted">ПО {m.cr}</span>
+            <span className="block text-xs text-muted">{m.source}</span>
           </button>
         ))}
       </div>

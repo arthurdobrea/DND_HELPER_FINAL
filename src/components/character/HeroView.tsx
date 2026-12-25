@@ -195,6 +195,32 @@ export function HeroView({ id, s, bag, spells, pinned }: { id: number; s: Charac
         </div>
       </section>
 
+      {!!bag?.creatures.length && (
+        <section className="card p-4 sm:p-5">
+          <h2 className="font-display text-2xl">Звери и спутники</h2>
+          <ul className="mt-3 grid items-start gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))]">
+            {bag.creatures.map((c, i) => (
+              <li key={i} className="rounded-xl bg-well px-3.5 py-3">
+                <div className="flex items-center gap-3">
+                  <Ico n="claw" size={24} className="shrink-0 text-accent" />
+                  <b className="min-w-0 flex-1 break-words text-lg leading-tight">{c.name}</b>
+                  {c.inBattle && <span className="tag !bg-accent/15 !text-accent">в бою</span>}
+                </div>
+                <p className="mt-1 text-muted">Хиты <b className="text-text">{c.inBattle ? `${c.hp} / ${c.maxHp}` : c.maxHp}</b>, КД <b className="text-text">{c.ac}</b>{c.speeds && `, ${c.speeds}`}</p>
+                <div className="mt-2 flex flex-wrap items-start gap-1.5">
+                  {[...c.actions, ...c.traits.map((t) => ({ ...t, gist: "" }))].map((a, n) => (
+                    <details key={n} className="rounded-[10px] bg-panel-2 px-2.5 py-1 text-sm open:w-full">
+                      <summary className="list-none">{a.name}{a.gist && <b className="ml-1.5 text-accent">{a.gist}</b>}</summary>
+                      {a.text && <p className="mt-1.5 whitespace-pre-wrap pb-1 text-muted">{a.text}</p>}
+                    </details>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <HeroBackstory id={id} sheet={s} />
 
       {spells.length > 0 && (
