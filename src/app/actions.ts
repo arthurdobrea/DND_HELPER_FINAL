@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { and, eq, isNull } from "drizzle-orm";
-import { AUTH_COOKIE, getAccessKey } from "@/lib/auth";
+import { AUTH_COOKIE, getAccessKey, safeNext } from "@/lib/auth";
 import { PDF_DIR } from "@/lib/config";
 import { getDb, schema } from "@/lib/db";
 import { STORY_KINDS, type EntryGroup, type EntryKind } from "@/lib/db/schema";
@@ -54,7 +54,7 @@ export async function login(_prev: string | null, formData: FormData): Promise<s
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
-  redirect(next.startsWith("/") ? next : "/");
+  redirect(safeNext(next));
 }
 
 export async function logout() {
