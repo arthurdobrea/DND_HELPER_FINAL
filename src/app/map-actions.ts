@@ -1,9 +1,9 @@
 "use server";
 
-import fs from "node:fs/promises";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
+import { discardFile } from "@/lib/backup";
 import { MAP_DIR } from "@/lib/config";
 import { getDb, schema } from "@/lib/db";
 import { requireWorld } from "@/lib/world";
@@ -11,8 +11,8 @@ import { ENTITY_COLORS, MAP_LIMITS, PIN_COLORS, type PinDto } from "@/lib/maps";
 import { entityNotes, type ParsedCharacter, type ParsedItem } from "@/lib/parser";
 
 /** Удаляет файл фото пина (если был). */
-async function rmPhoto(photo: string | null) {
-  if (photo) await fs.rm(path.join(MAP_DIR, "pins", path.basename(photo)), { force: true });
+function rmPhoto(photo: string | null) {
+  if (photo) discardFile(path.join(MAP_DIR, "pins", path.basename(photo)));
 }
 
 /** Карта должна принадлежать текущему миру — иначе действие молча игнорируется. */
@@ -42,8 +42,8 @@ export async function deleteMap(id: number) {
   if (!map) return;
   const photos = getDb().select({ photo: schema.mapPins.photo }).from(schema.mapPins).where(eq(schema.mapPins.mapId, id)).all();
   getDb().delete(schema.maps).where(eq(schema.maps.id, id)).run();
-  for (const { photo } of photos) await rmPhoto(photo);
-  await fs.rm(path.join(MAP_DIR, path.basename(map.fileName)), { force: true });
+  for (const { photo } of photos) rmPhoto(photo);
+  discardFile(path.join(MAP_DIR, path.basename(map.fileName)));
   refresh();
 }
 
@@ -126,14 +126,14 @@ export async function deletePin(pinId: number) {
   const pin = await ownPin(pinId);
   if (!pin) return;
   getDb().delete(schema.mapPins).where(eq(schema.mapPins.id, pinId)).run();
-  await rmPhoto(pin.photo);
+  rmPhoto(pin.photo);
 }
 
 export async function removePinPhoto(pinId: number) {
   const pin = await ownPin(pinId);
   if (!pin) return;
   getDb().update(schema.mapPins).set({ photo: null }).where(eq(schema.mapPins.id, pinId)).run();
-  await rmPhoto(pin.photo);
+  rmPhoto(pin.photo);
 }
 
 /** Прикрепить закладку книги к пину / открепить (повторный вызов). Закладка должна быть из текущего мира. */

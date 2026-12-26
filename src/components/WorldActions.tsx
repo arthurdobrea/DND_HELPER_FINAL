@@ -26,7 +26,7 @@ export function WorldActions({ id, name, description }: { id: number; name: stri
         disabled={pending}
         title="Удалить"
         onClick={() =>
-          confirm(`Удалить мир «${name}» со всеми его закладками? PDF-книги останутся.`) && start(() => deleteWorld(id))
+          confirm(`Удалить мир «${name}» со всеми его закладками? PDF-книги останутся. Вернуть мир можно будет из копии данных.`) && start(() => deleteWorld(id))
         }
       >
         <Ico e="🗑" />

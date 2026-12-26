@@ -9,22 +9,40 @@ import { DATA_DIR } from "@/lib/config";
 
 const file = (worldId: number) => path.join(DATA_DIR, "tracker", `time-${worldId}.json`);
 
-export function readHours(worldId: number): number {
+/** long и short — сколько раз партия отдыхала: телефон сравнивает с тем, что видел, и отдыхает, если число выросло. */
+export type WorldClock = { hours: number; long: number; short: number };
+
+export function readClock(worldId: number): WorldClock {
+  let raw: Partial<WorldClock> = {};
   try {
-    const h = JSON.parse(fs.readFileSync(file(worldId), "utf8")).hours;
-    return Number.isInteger(h) && h >= 0 ? h : 0;
+    raw = JSON.parse(fs.readFileSync(file(worldId), "utf8")) ?? {};
   } catch {
-    return 0;
+    // Файла ещё нет: всё по нулям.
   }
+  const n = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0);
+  return { hours: n(raw.hours), long: n(raw.long), short: n(raw.short) };
 }
 
-export function addHours(worldId: number, n: number): number {
-  const hours = readHours(worldId) + n;
+function writeClock(worldId: number, c: WorldClock) {
   fs.mkdirSync(path.dirname(file(worldId)), { recursive: true });
   const tmp = `${file(worldId)}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify({ hours }));
+  fs.writeFileSync(tmp, JSON.stringify(c));
   fs.renameSync(tmp, file(worldId));
-  return hours;
+}
+
+export const readHours = (worldId: number) => readClock(worldId).hours;
+
+export function addHours(worldId: number, n: number): number {
+  const c = readClock(worldId);
+  writeClock(worldId, { ...c, hours: c.hours + n });
+  return c.hours + n;
+}
+
+export type RestKind = "long" | "short";
+/** Отдых партии: длинный — 8 часов в мире, короткий — 1. */
+export function addRest(worldId: number, kind: RestKind) {
+  const c = readClock(worldId);
+  writeClock(worldId, { ...c, hours: c.hours + (kind === "long" ? 8 : 1), [kind]: c[kind] + 1 });
 }
 
 /** «2 дн. 5 ч», «5 ч», «0 ч». */

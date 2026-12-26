@@ -12,7 +12,11 @@ import { CORS_HEADERS } from "@/lib/sync-cors";
 import { enemyView, isEnemy, ordered, sideOf, type Battle } from "@/lib/battle";
 import { readGifts } from "@/lib/gifts";
 import { readCreatureGifts } from "@/lib/creature-gifts";
-import { readHours } from "@/lib/world-time";
+import { shownHandout } from "@/lib/handouts";
+import { heroOrders, isShopOpen } from "@/lib/shop";
+import type { WorldMark } from "@/lib/marks";
+import { lootCount } from "@/lib/loot-pool";
+import { readClock } from "@/lib/world-time";
 
 export { CORS_HEADERS, SYNC_KEY_HEADER, SYNC_CLIENT_HEADER } from "@/lib/sync-cors";
 
@@ -32,6 +36,8 @@ export function findPc(id: number) {
 }
 
 export function pcView(row: { id: number; worldId: number; name: string; data: string; updatedAt: Date }) {
+  const { hours, long, short } = readClock(row.worldId);
+  const show = shownHandout(row.worldId);
   return {
     id: row.id,
     worldId: row.worldId,
@@ -45,7 +51,16 @@ export function pcView(row: { id: number; worldId: number; name: string; data: s
     /** Звери от мастера, которых приложение ещё не забрало. */
     creatures: readCreatureGifts(row.id),
     /** Время в мире, часов с начала кампании: приложение уменьшает сроки хранения вещей на разницу. */
-    hours: readHours(row.worldId),
+    hours,
+    /** Сколько раз партия отдыхала: выросло — приложение отдыхает (длинный) или предлагает отдохнуть (короткий). */
+    rests: { long, short },
+    /** Картинка, которую мастер показывает сейчас (сама она — /api/sync/show/<id>); at — когда показал. */
+    show: show ? { id: show.id, title: show.title, at: show.shownAt!.getTime() } : null,
+    /** Магазин открыт для игроков (полка — /api/sync/shop) и заявки этого героя. */
+    shop: isShopOpen(row.worldId),
+    orders: heroOrders(row.id),
+    /** Сколько вещей на делёже (сами они — /api/sync/loot). */
+    loot: lootCount(row.worldId),
   };
 }
 
@@ -127,7 +142,7 @@ export function mergeSheet(existing: unknown, patch: unknown): CharacterSheet {
 }
 
 /** Бой для игроков: кто участвует. Ходов и раундов нет: их ведёт мастер за столом. Хиты — только героев; у врагов вместо имени «Цель N» (номер фигурки) и полученный урон. */
-export function battleView(b: Battle, updatedAt: Date | null) {
+export function battleView(b: Battle, updatedAt: Date | null, marks: WorldMark[] = []) {
   return {
     started: b.started,
     updatedAt: updatedAt?.getTime() ?? 0,
@@ -140,7 +155,7 @@ export function battleView(b: Battle, updatedAt: Date | null) {
       sheetId: c.sheetId,
       down: c.hp <= 0,
       ...(c.kind === "hero" ? { hp: c.hp, hpMax: c.hpMax } : {}),
-      ...(isEnemy(c) ? enemyView(c) : {}),
+      ...(isEnemy(c) ? { ...enemyView(c), marks: marks.filter((m) => m.target === c.id).map(({ hero, name, held }) => ({ hero, name, held })) } : {}),
     })),
   };
 }

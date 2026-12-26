@@ -8,6 +8,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { requireWorld } from "@/lib/world";
 import { normalizeSheet } from "@/lib/character";
+import { portraits } from "@/lib/handouts";
 import { pageMeta } from "@/lib/meta";
 
 export const metadata: Metadata = pageMeta("NPC", "🎭");
@@ -17,6 +18,7 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd(
 export default async function NpcsPage() {
   await connection();
   const world = await requireWorld();
+  const faces = portraits(world.id);
   const rows = getDb()
     .select()
     .from(schema.characters)
@@ -43,7 +45,12 @@ export default async function NpcsPage() {
         {rows.map(({ id, s }) => (
           <Link key={id} href={`/npcs/${id}`} className="card flex flex-col gap-3 p-4 hover:bg-panel-2">
             <div className="flex items-center gap-3.5">
-              <Crest id={id} kind="npc" role={`${s.race} ${s.className}`} size={52} />
+              {faces.has(id) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`/api/show/${faces.get(id)}`} alt="" loading="lazy" className="h-[60px] w-[60px] shrink-0 rounded-2xl object-cover object-top" />
+              ) : (
+                <Crest id={id} kind="npc" role={`${s.race} ${s.className}`} size={52} />
+              )}
               <div className="min-w-0 leading-tight">
                 <h2 className="truncate font-display text-2xl">{s.name || "Без имени"}</h2>
                 <p className="truncate text-muted">{[s.className, s.race].filter(Boolean).join(" · ") || "—"}</p>

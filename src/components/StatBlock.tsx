@@ -95,7 +95,7 @@ export function StatBlock({ m, lang = "ru" }: { m: Monster; lang?: Lang }) {
           [m.hit_points, ru ? "хитов" : "HP", m.hit_dice],
           [m.challenge_rating, ru ? "опасность" : "CR", null],
         ].map(([v, l, d]) => (
-          <span key={String(l)} className="whitespace-nowrap">
+          <span key={String(l)}>
             <b className="mr-1 font-display text-2xl text-[var(--sb-rule)]">{v}</b>
             {l}
             {d && <span className="opacity-65"> ({d})</span>}

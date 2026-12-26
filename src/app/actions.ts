@@ -1,12 +1,12 @@
 "use server";
 
-import fs from "node:fs/promises";
 import path from "node:path";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { and, eq, isNull } from "drizzle-orm";
 import { AUTH_COOKIE, getAccessKey, safeNext } from "@/lib/auth";
+import { discardFile, makeBackup } from "@/lib/backup";
 import { PDF_DIR } from "@/lib/config";
 import { getDb, schema } from "@/lib/db";
 import { STORY_KINDS, type EntryGroup, type EntryKind } from "@/lib/db/schema";
@@ -35,10 +35,11 @@ import { monsterToCreature } from "@/lib/monster-creature";
 import { resolveMonster } from "@/lib/custom-monsters";
 import { isAppHero } from "@/lib/heroes";
 import { notifyBattle, notifyHero } from "@/lib/live";
+import { clearMarks, saveMarks, worldMarks } from "@/lib/marks";
 import { changedKeys, noteMasterEdit } from "@/lib/master-edits";
 import { applyDamage, applyHeal, emptySheet, initiative, normalizeSheet, type CharacterSheet } from "@/lib/character";
-import { emptyBattle, sanitizeBattle, uid, type Battle, type Combatant, type Loot } from "@/lib/battle";
-import { MAX_COMBATANTS, pushMonsters, readBattle } from "@/lib/battle-store";
+import { MAX_COMBATANTS, emptyBattle, sanitizeBattle, uid, type Battle, type Combatant, type Loot } from "@/lib/battle";
+import { pushMonsters, readBattle } from "@/lib/battle-store";
 import { rollLoot as rollMonsterLoot } from "@/lib/battle-loot";
 
 // ---------- Авторизация ----------
@@ -97,6 +98,8 @@ export async function renameWorld(id: number, name: string, description: string)
 }
 
 export async function deleteWorld(id: number) {
+  // Не вышла копия — не удаляем: вернуть мир было бы неоткуда.
+  makeBackup("Перед удалением мира");
   getDb().delete(schema.worlds).where(eq(schema.worlds.id, id)).run();
   const jar = await cookies();
   if (jar.get(WORLD_COOKIE)?.value === String(id)) jar.delete(WORLD_COOKIE);
@@ -644,7 +647,18 @@ export async function loadBattle(): Promise<Battle> {
 export async function clearBattle() {
   const world = await requireWorld();
   getDb().delete(schema.battles).where(eq(schema.battles.worldId, world.id)).run();
+  clearMarks(world.id);
   notifyBattle();
+  revalidatePath("/battle");
+}
+
+/** Мастер снял с врага эффект героя (враг прошёл спасбросок): уйдёт и у игрока на телефоне. */
+export async function dropMark(heroId: number, target: string, name: string) {
+  const world = await requireWorld();
+  const mine = worldMarks(world.id).filter((m) => m.hero === Number(heroId));
+  if (mine.length === 0) return;
+  saveMarks(Number(heroId), mine.filter((m) => m.target !== target || m.name !== name).map(({ target, name, title, held }) => ({ target, name, title, held })));
+  notifyHero(Number(heroId));
   revalidatePath("/battle");
 }
 
@@ -908,7 +922,7 @@ export async function deleteBook(id: number) {
   if (!book) return;
   // Закладки на страницы этой книги во всех мирах удаляются каскадно.
   db.delete(schema.books).where(eq(schema.books.id, id)).run();
-  await fs.rm(path.join(PDF_DIR, book.fileName), { force: true });
+  discardFile(path.join(PDF_DIR, book.fileName));
   revalidateEntries();
 }
 

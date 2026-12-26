@@ -1,6 +1,6 @@
 /**
  * Живая связь по WebSocket (отдельный порт, WS_PORT, по умолчанию 3001). Сокет — звонок в дверь, не канал данных:
- * сервер шлёт {type:"changed", hero?} или {type:"battle"}, получатель сразу идёт за данными тем же HTTP, что и раньше.
+ * сервер шлёт {type:"changed", hero?}, {type:"battle"} или {type:"world"}, получатель сразу идёт за данными тем же HTTP, что и раньше.
  * Без сокета всё работает как прежде (опрос раз в ~4 с).
  *  - игрок: /?hero=<id>&key=<ключ>&client=<id приложения> — слышит правки мастера своего героя и бой;
  *    пока сокет жив, герой на связи (пинг раз в 5 с обновляет presence);
@@ -28,6 +28,26 @@ export function notifyHero(hero: number) {
 /** Реакция игрока (эмодзи или короткая фраза): слышат только страницы мастера. */
 export function notifyReaction(name: string, text: string) {
   for (const p of g.__dndLive?.peers ?? []) if (p.hero === null) send(p, { type: "reaction", name, text });
+}
+
+/** Игрок просит купить вещь (hero — кто) или передумал (null): слышат только страницы мастера. */
+export function notifyOrder(hero: string | null) {
+  for (const p of g.__dndLive?.peers ?? []) if (p.hero === null) send(p, { type: "order", hero });
+}
+
+/** Игрок отметил или снял отметку «хочу» на вещи из добычи: слышат только страницы мастера. */
+export function notifyWant() {
+  for (const p of g.__dndLive?.peers ?? []) if (p.hero === null) send(p, { type: "want" });
+}
+
+/** Игрок навесил эффект на врага или снял: слышат только страницы мастера. */
+export function notifyMarks() {
+  for (const p of g.__dndLive?.peers ?? []) if (p.hero === null) send(p, { type: "marks" });
+}
+
+/** Картинка, магазин, добыча или отдых поменялись для всех сразу: телефоны просыпаются и идут за данными. */
+export function notifyWorld() {
+  for (const p of g.__dndLive?.peers ?? []) send(p, { type: "world" });
 }
 
 /** Бой поменялся: слышат все. */

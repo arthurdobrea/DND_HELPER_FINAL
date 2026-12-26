@@ -18,6 +18,10 @@ import { TranslationBar } from "@/components/translate/TranslationBar";
 import { localize, localizeMany, parseLang } from "@/lib/translate/view";
 import { ShopRow } from "@/components/shop/ShopRow";
 import { LootRoller } from "@/components/shop/LootRoller";
+import { Orders, ShopOpenButton } from "@/components/shop/Orders";
+import { normalizeSheet } from "@/lib/character";
+import { purseCp } from "@/lib/coins";
+import { isShopOpen, worldOrders } from "@/lib/shop";
 import { AddAllButton, ClearShopButton, ShopDetailButton, ShopToggle } from "@/components/shop/ShopButtons";
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/meta";
@@ -70,6 +74,15 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
   const totalValue = rows.reduce((sum, r) => sum + (r.price ?? 0) * (r.qty ?? 0), 0);
   const hasUnlimited = rows.some((r) => r.qty === null);
   const inStockCount = rows.filter((r) => r.qty !== 0).length;
+
+  const orders = worldOrders(world.id).map(({ order, item, hero }) => ({
+    id: order.id,
+    hero: hero.name,
+    purseGp: Math.floor(purseCp(normalizeSheet(JSON.parse(hero.data)).coins) / 100),
+    name: shelfLoc.find((s) => s.row.id === item.id)?.item.name ?? item.name,
+    qty: order.qty,
+    price: item.price,
+  }));
 
   // ---------- Подбор вещей из каталога ----------
   const f = parseItemFilter(sp);
@@ -193,8 +206,9 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
             )}
           </p>
         </div>
+        {rows.length > 0 && <ShopOpenButton open={isShopOpen(world.id)} />}
         {!adding && (
-          <Link href={hrefWith("/shop", sp, { add: "1", roll: null })} className="btn btn-primary">
+          <Link href={hrefWith("/shop", sp, { add: "1", roll: null })} className="btn">
             ＋ Добавить вещи
           </Link>
         )}
@@ -221,6 +235,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
           ))}
         {rows.length > 0 && <ClearShopButton clear={clearShop} />}
       </div>
+      <Orders list={orders} />
 
       {rows.length > 0 && (
         <div className="mt-3">

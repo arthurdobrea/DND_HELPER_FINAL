@@ -7,6 +7,7 @@ import { Document, Page, pdfjs } from "react-pdf";
 import { addPin, addPinFromEntity, addPinNote, deletePin, deletePinNote, movePin, removePinPhoto, setMapPage, togglePinBookmark, updatePin, updatePinNote } from "@/app/map-actions";
 import { MAP_LIMITS, PIN_COLORS, type BookmarkDto, type EntityOption, type PinDto, type PinNoteDto, pinTextColor } from "@/lib/maps";
 import PdfPane from "@/components/PdfPane";
+import { ShowButton } from "@/components/ShowPicture";
 import { CharacterSheet, ItemSheet } from "@/components/parser/EntityBrowser";
 import type { ParsedCharacter, ParsedItem } from "@/lib/parser";
 
@@ -194,6 +195,7 @@ export default function MapViewer({ map, initialPins, bookmarks, entities }: Pro
               </button>
             </div>
           )}
+          <ShowButton find={() => surfaceRef.current?.querySelector<HTMLCanvasElement | HTMLImageElement>("canvas, img")} title={map.title} src={map.kind === "pdf" ? `map:${map.id}:${page}` : `map:${map.id}`} />
           <span className="ml-auto text-xs text-muted">Пин можно перетащить</span>
         </div>
 
@@ -608,6 +610,7 @@ function PinEditor({
 /** Фото пина: выбирается файл, браузер обрезает его до квадрата 256 px и загружает. */
 function PinPhoto({ pin, onPatch }: { pin: PinDto; onPatch: (patch: Partial<PinDto>) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const photoRef = useRef<HTMLImageElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -633,7 +636,7 @@ function PinPhoto({ pin, onPatch }: { pin: PinDto; onPatch: (patch: Partial<PinD
     <div className="flex items-center gap-3">
       {pin.photo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={photoUrl(pin)} alt="" className="h-16 w-16 rounded-full object-cover" style={{ border: `3px solid ${pin.color}` }} />
+        <img ref={photoRef} src={photoUrl(pin)} alt="" className="h-16 w-16 rounded-full object-cover" style={{ border: `3px solid ${pin.color}` }} />
       ) : (
         <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-border text-2xl text-muted"><Ico e="📷" /></span>
       )}
@@ -642,6 +645,7 @@ function PinPhoto({ pin, onPatch }: { pin: PinDto; onPatch: (patch: Partial<PinD
         <button className="btn" disabled={busy} onClick={() => inputRef.current?.click()}>
           {busy ? "Загружаю…" : pin.photo ? "Заменить фото" : <><Ico e="📷" /> {"Фото на пин"}</>}
         </button>
+        {pin.photo && <ShowButton className="btn" find={() => photoRef.current} title={pin.title} src={`pin:${pin.id}`} />}
         {pin.photo && (
           <button
             className="text-xs text-muted hover:text-text"

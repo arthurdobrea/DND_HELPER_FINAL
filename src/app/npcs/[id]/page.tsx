@@ -14,6 +14,8 @@ import { pageMeta } from "@/lib/meta";
 import { CharacterSheet } from "@/components/character/CharacterSheet";
 import { StatBlock } from "@/components/StatBlock";
 import { ImportSpellsButton } from "@/components/npc/ImportSpellsButton";
+import { Portrait } from "@/components/npc/Portrait";
+import { listHandouts } from "@/lib/handouts";
 import { NpcCards } from "@/components/npc/NpcCards";
 import { buildCards } from "@/lib/npc-actions";
 import { CharacterLocations } from "@/components/story/CharacterLocations";
@@ -42,6 +44,8 @@ export default async function NpcPage({ params }: PageProps<"/npcs/[id]">) {
     .get();
   if (!row) notFound();
 
+  const picture = listHandouts(world.id).find((h) => h.src === `npc:${row.id}`);
+
   // Исходный статблок существа — для сверки (если оно ещё есть в каталоге).
   const raw = row.monsterKey ? ((await resolveMonster(row.monsterKey, world.id)) as RawMonster | undefined) : undefined;
   const statblock = raw ? localize("monster", raw as RawMonster, "ru").entry : null;
@@ -56,6 +60,7 @@ export default async function NpcPage({ params }: PageProps<"/npcs/[id]">) {
   return (
     <div>
       <CharacterLocations characterId={row.id} />
+      <Portrait npcId={row.id} name={row.name} picture={picture ? { id: picture.id, file: picture.file, shown: !!picture.shownAt } : null} />
       <div className="no-print mx-auto mt-3 w-full max-w-3xl px-4">
         <Link href={`/npcs/builder?edit=${row.id}`} className="btn px-2.5 py-1 text-xs" title="Править блоками: перетаскивание, замена способностей">
           <Ico e="🧩" /> Править в сборщике

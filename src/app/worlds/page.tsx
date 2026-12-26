@@ -3,7 +3,11 @@ import { desc, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { getCurrentWorld } from "@/lib/world";
 import { createWorld, selectWorld } from "@/app/actions";
+import Link from "next/link";
+import { RepairNotice } from "@/components/BackupList";
+import { Ico } from "@/components/Ico";
 import { PageHead } from "@/components/PageHead";
+import { repairedFrom } from "@/lib/backup";
 import { Scene } from "@/components/Scene";
 import { WorldActions } from "@/components/WorldActions";
 import type { Metadata } from "next";
@@ -15,6 +19,7 @@ export default async function WorldsPage() {
   await connection();
   const db = getDb();
   const current = await getCurrentWorld();
+  const repaired = repairedFrom();
   const worlds = db.select().from(schema.worlds).orderBy(desc(schema.worlds.openedAt)).all();
   const counts = db
     .select({ worldId: schema.worldEntries.worldId, kind: schema.worldEntries.kind, n: sql<number>`count(*)` })
@@ -24,7 +29,10 @@ export default async function WorldsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[80rem] p-4 sm:p-6">
-      <PageHead title="Миры" sub="У каждого мира свои герои, бои, сюжет, магазин и закладки." />
+      <PageHead title="Миры" sub="У каждого мира свои герои, бои, сюжет, магазин и закладки.">
+        <Link href="/backup" className="btn"><Ico n="save" /> Копии данных</Link>
+      </PageHead>
+      {repaired && <RepairNotice from={repaired} />}
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
         {worlds.map((w, idx) => {
           const c = counts.filter((x) => x.worldId === w.id).reduce((n, x) => n + x.n, 0);

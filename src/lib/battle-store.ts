@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { emptyBattle, mod, numberEnemies, sanitizeBattle, uid, type Battle } from "@/lib/battle";
+import { MAX_COMBATANTS, emptyBattle, mod, numberEnemies, sanitizeBattle, uid, type Battle } from "@/lib/battle";
 import { getDb, schema } from "@/lib/db";
 
 /** Текущий бой мира; битое состояние — пустой бой. */
@@ -19,7 +19,6 @@ export function battleBrief(b: Battle): BattleBrief | null {
   return { started: b.started, count: b.combatants.length };
 }
 
-export const MAX_COMBATANTS = 60;
 type MonsterStats = { key: string; name: string; dex: number; ac: number; hp: number; cr: number; type: string };
 
 /** Добавляет врагов к бою, каждому — свободный номер фигурки. false — не помещаются. */

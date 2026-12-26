@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
+import { discardFile } from "@/lib/backup";
 import { MAP_DIR } from "@/lib/config";
 import { getDb, schema } from "@/lib/db";
 import { WORLD_COOKIE } from "@/lib/world";
@@ -56,6 +57,6 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/maps/pin
   const photo = `pin-${pin.id}-${Date.now()}.${ext}`;
   await fs.promises.writeFile(path.join(PHOTO_DIR, photo), buf);
   db.update(schema.mapPins).set({ photo }).where(eq(schema.mapPins.id, pin.id)).run();
-  if (pin.photo) await fs.promises.rm(path.join(PHOTO_DIR, path.basename(pin.photo)), { force: true });
+  if (pin.photo) discardFile(path.join(PHOTO_DIR, path.basename(pin.photo)));
   return Response.json({ photo });
 }

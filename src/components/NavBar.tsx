@@ -8,10 +8,10 @@ import { Dice } from "@/components/Dice";
 import { Ico, type IcoName } from "@/components/Ico";
 import type { BattleBrief } from "@/lib/battle-store";
 import { Modal } from "@/components/Modal";
-import { NAV, activeHref } from "@/lib/nav";
+import { EXTRA_PAGES, NAV, activeHref } from "@/lib/nav";
 
 type Hit = { href: string; title: string; sub: string; icon: string };
-const ALL = NAV.flatMap((g) => g.items);
+const ALL = [...NAV.flatMap((g) => g.items), ...EXTRA_PAGES];
 
 /** Ctrl+K: разделы сразу, остальное — с сервера. Стрелки и Enter работают с клавиатуры. */
 function Palette({ onClose }: { onClose: () => void }) {

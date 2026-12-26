@@ -139,3 +139,101 @@ test("бой: нет боя, чужой номер и битое сохране�
   const broken = await ask(`?world=${other}`);
   assert.deepEqual([broken.status, broken.body.order], [200, []]);
 });
+
+test("магазин: закрытый не виден, заявка одна на вещь, остаток не превысить", async () => {
+  const shop = await import("../src/app/api/sync/shop/route.ts");
+  const order = await import("../src/app/api/sync/characters/[id]/order/route.ts");
+  const { worldOrders } = await import("../src/lib/shop.ts");
+  const item = (worldId, name, price, qty) =>
+    db.insert(schema.shopItems).values({ worldId, itemKey: name, name, data: JSON.stringify({ key: name, name, desc: "Описание", category: "weapon", rarity: null, attunement: false }), price, qty, createdAt: new Date() }).returning().get().id;
+  const sword = item(w, "Sword", 15.5, 2);
+  item(w, "Gone", 1, 0);
+  const foreign = item(other, "Foreign", 1, 5);
+  const shelf = async () => (await shop.GET(new NextRequest(`http://x/?world=${w}`))).json();
+
+  assert.deepEqual(await shelf(), { open: false, items: [] });
+  assert.equal((await post(order, { item: sword, qty: 1 })).status, 409);
+  db.insert(schema.shopOpen).values({ worldId: w }).run();
+  assert.deepEqual((await shelf()).items.map((i) => [i.name, i.priceCp, i.qty]), [["Sword", 1550, 2]]); // без закончившихся
+
+  for (const bad of [{ item: sword, qty: 3 }, { item: foreign, qty: 1 }]) assert.equal((await post(order, bad)).status, 409);
+  for (const bad of [{ item: sword, qty: -1 }, { item: sword, qty: 1.5 }, { item: "x", qty: 1 }, {}]) assert.equal((await post(order, bad)).status, 400);
+  await post(order, { item: sword, qty: 1 });
+  await post(order, { item: sword, qty: 2 }); // повтор меняет количество
+  const { body } = await get();
+  assert.deepEqual([body.shop, body.orders], [true, [{ item: sword, qty: 2, declined: false }]]);
+  assert.equal(worldOrders(w).length, 1);
+  await post(order, { item: sword, qty: 0 });
+  assert.deepEqual((await get()).body.orders, []);
+});
+
+test("картинка: телефон получает только ту, что показана", async () => {
+  const show = await import("../src/app/api/sync/show/[id]/route.ts");
+  const { saveHandout, showHandout } = await import("../src/lib/handouts.ts");
+  const pic = async (n) => { const r = await show.GET(req("GET"), ctx(n)); return { status: r.status, body: await r.json() }; };
+  const a = saveHandout(w, "Портрет", "", Buffer.from("один"));
+  const b = saveHandout(w, "Карта", "map:1", Buffer.from("два"));
+  assert.equal((await get()).body.show, null);
+  assert.equal((await pic(a)).status, 404);
+  showHandout(w, a);
+  showHandout(w, b); // новая вместо прежней
+  assert.equal((await get()).body.show.title, "Карта");
+  assert.equal((await pic(a)).status, 404);
+  assert.equal(Buffer.from((await pic(b)).body.image, "base64").toString(), "два");
+  assert.equal(saveHandout(w, "Карта", "map:1", Buffer.from("три")), b); // та же карта — та же запись
+  assert.equal(Buffer.from((await pic(b)).body.image, "base64").toString(), "три");
+  showHandout(w, null);
+  assert.equal((await get()).body.show, null);
+});
+
+test("отдых партии: счётчики растут, часы мира идут, старый файл времени читается", async () => {
+  const { addHours, addRest } = await import("../src/lib/world-time.ts");
+  writeTracker(`time-${w}.json`, '{"hours":5}');
+  addRest(w, "long");
+  addRest(w, "short");
+  addHours(w, 10);
+  const { body } = await get();
+  assert.deepEqual([body.hours, body.rests], [24, { long: 1, short: 1 }]);
+});
+
+test("делёж добычи: «хочу» ставится один раз, чужого мира и отданной вещи нет", async () => {
+  const loot = await import("../src/app/api/sync/loot/route.ts");
+  const want = await import("../src/app/api/sync/characters/[id]/want/route.ts");
+  const put = (worldId, name) => db.insert(schema.lootItems).values({ worldId, gift: JSON.stringify({ name, desc: "Описание", category: "magic", attunement: false }) }).returning().get().id;
+  const ring = put(w, "Кольцо");
+  const foreign = put(other, "Чужое");
+  db.insert(schema.lootCoins).values({ worldId: w, cp: 1234 }).run();
+  const pool = async () => (await loot.GET(new NextRequest(`http://x/?world=${w}`))).json();
+
+  assert.equal((await get()).body.loot, 1);
+  for (const bad of [{ item: ring }, { item: "x", want: true }, { item: ring, want: 1 }]) assert.equal((await post(want, bad)).status, 400);
+  assert.equal((await post(want, { item: foreign, want: true })).status, 409);
+  await post(want, { item: ring, want: true });
+  await post(want, { item: ring, want: true });
+  const p = await pool();
+  assert.deepEqual([p.coinsCp, p.items.map((i) => [i.name, i.wants.length])], [1234, [["Кольцо", 1]]]);
+  await post(want, { item: ring, want: false });
+  assert.deepEqual((await pool()).items[0].wants, []);
+});
+
+test("эффекты героя на врагах: список целиком, видны в бою, в чужом мире их нет", async () => {
+  const marks = await import("../src/app/api/sync/characters/[id]/marks/route.ts");
+  const { clearMarks, worldMarks } = await import("../src/lib/marks.ts");
+  const c = { refKey: "", sheetId: 0, init: null, dex: 0, ac: 10, conditions: [], note: "", cr: 0, type: "", loot: null, hp: 5, hpMax: 5 };
+  const state = JSON.stringify({ started: true, combatants: [{ ...c, id: "a", kind: "monster", name: "Wolf" }, { ...c, id: "b", kind: "monster", name: "Orc" }] });
+  db.insert(schema.battles).values({ worldId: w, state, updatedAt: new Date() }).onConflictDoUpdate({ target: schema.battles.worldId, set: { state } }).run();
+  const seen = async () => (await (await battle.GET(new NextRequest(`http://x/?world=${w}`))).json()).order.map((x) => x.marks);
+  const hold = { target: "a", name: "Hold Person", title: "Hold Person", held: "Hold Person" };
+
+  for (const bad of [{}, { marks: "x" }]) assert.equal((await post(marks, bad)).status, 400);
+  assert.equal((await post(marks, { marks: [hold, { ...hold, target: "b" }, { target: "a" }, null] })).status, 200);
+  const mark = { hero: id, name: "Hold Person", held: "Hold Person" };
+  assert.deepEqual(await seen(), [[mark], [mark]]);
+  await post(marks, { marks: [hold] });
+  assert.deepEqual(await seen(), [[mark], []]);
+  assert.deepEqual(worldMarks(other), []);
+  clearMarks(other);
+  assert.equal(worldMarks(w).length, 1);
+  clearMarks(w);
+  assert.deepEqual(await seen(), [[], []]);
+});

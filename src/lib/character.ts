@@ -195,6 +195,11 @@ export function applyDamage(s: CharacterSheet, amount: number): CharacterSheet {
   return { ...s, hpTemp: s.hpTemp - fromTemp, hpCurrent: Math.max(0, s.hpCurrent - (amount - fromTemp)) };
 }
 
+/** Длинный отдых: хиты, кости хитов и ячейки полностью, временные хиты и спасброски от смерти сбрасываются. */
+export function applyLongRest(s: CharacterSheet): CharacterSheet {
+  return { ...s, hpCurrent: s.hpMax, hpTemp: 0, hitDiceUsed: 0, deathSuccess: 0, deathFail: 0, slots: s.slots.map((x) => ({ ...x, used: 0 })) };
+}
+
 export function applyHeal(s: CharacterSheet, amount: number): CharacterSheet {
   const hpCurrent = Math.min(s.hpMax, s.hpCurrent + amount);
   // Лечение с 0 хитов сбрасывает спасброски от смерти.

@@ -15,6 +15,7 @@ import { isAppHero } from "@/lib/heroes";
 import { pageMeta } from "@/lib/meta";
 import { ONLINE_MS, ageMs } from "@/lib/presence";
 import { STORY_META } from "@/lib/story";
+import { dueText, openThreats } from "@/lib/threats";
 import { requireWorld } from "@/lib/world";
 import { hoursText, readHours } from "@/lib/world-time";
 
@@ -59,6 +60,9 @@ export default async function TablePage() {
     ...(shop ? [{ href: "/shop", icon: "shop" as const, title: "Магазин", sub: `Позиций на полках: ${shop}` }] : []),
     ...(stash ? [{ href: "/fishing", icon: "fish" as const, title: "Рыбалка", sub: `Заготовок улова: ${stash}` }] : []),
   ];
+
+  const threats = openThreats(world.id).slice(0, 4);
+  const quests = db.select().from(schema.quests).where(and(eq(schema.quests.worldId, world.id), eq(schema.quests.status, "active"))).orderBy(desc(schema.quests.id)).all();
 
   return (
     <div className="mx-auto w-full max-w-[94rem] space-y-5 p-4 sm:p-6">
@@ -152,6 +156,40 @@ export default async function TablePage() {
         </section>
 
         <div className="space-y-4">
+          {threats.length > 0 && (
+            <section className="card p-4">
+              <div className="mb-1 flex items-baseline">
+                <h2 className="font-display text-2xl">Угрозы</h2>
+                <Link href="/story/threats" className="ml-auto text-accent hover:underline">Все</Link>
+              </div>
+              {threats.map((t) => (
+                <Link key={t.id} href="/story/threats" className="row-link -mx-2 w-auto">
+                  <Ico n="clock" size={21} className={t.left <= 0 ? "text-blood" : "text-accent"} />
+                  <span className="min-w-0 leading-tight">
+                    <b className="block truncate">{t.title}</b>
+                    <span className={`block text-sm ${t.left <= 0 ? "font-bold text-blood" : "text-muted"}`}>{dueText(t.left)}</span>
+                  </span>
+                </Link>
+              ))}
+            </section>
+          )}
+          {quests.length > 0 && (
+            <section className="card p-4">
+              <div className="mb-1 flex items-baseline">
+                <h2 className="font-display text-2xl">Квесты в работе</h2>
+                <Link href="/story/quests" className="ml-auto text-accent hover:underline">Все</Link>
+              </div>
+              {quests.slice(0, 4).map((q) => (
+                <Link key={q.id} href="/story/quests" className="row-link -mx-2 w-auto">
+                  <Ico n="target" size={21} className="text-accent" />
+                  <span className="min-w-0 leading-tight">
+                    <b className="block truncate">{q.title}</b>
+                    <span className="block truncate text-sm text-muted">{q.goal || q.giver}</span>
+                  </span>
+                </Link>
+              ))}
+            </section>
+          )}
           <section className="card p-4">
             <h2 className="mb-1 font-display text-2xl">Подготовлено</h2>
             {ready.length === 0 && <p className="py-2 text-muted">Здесь появятся сохранённые столкновения, существа из Кузницы, магазин и заготовки рыбалки.</p>}
@@ -173,7 +211,7 @@ export default async function TablePage() {
             <div className="mt-3 flex flex-wrap gap-2">
               {[
                 [1, "Час"],
-                [8, "Долгий отдых"],
+                [8, "8 часов"],
                 [24, "Сутки"],
               ].map(([h, text]) => (
                 <form key={h} action={passWorldTime}>

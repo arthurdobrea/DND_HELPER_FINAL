@@ -13,6 +13,7 @@ export const NAV: { title: string; items: NavItem[] }[] = [
       { href: "/characters", label: "Персонажи", icon: "person" },
       { href: "/story", label: "Сюжет", icon: "scroll" },
       { href: "/maps", label: "Карты", icon: "map" },
+      { href: "/show", label: "Показ", icon: "camera" },
     ],
   },
   {
@@ -45,6 +46,15 @@ export const NAV: { title: string; items: NavItem[] }[] = [
 ];
 
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
+
+/** Страницы внутри разделов: в меню их нет, но поиск (Ctrl+K) находит. */
+export const EXTRA_PAGES: NavItem[] = [
+  { href: "/story/locations", label: "Локации", icon: "pin" },
+  { href: "/story/quests", label: "Квесты", icon: "target" },
+  { href: "/story/factions", label: "Фракции", icon: "shield" },
+  { href: "/story/threats", label: "Угрозы", icon: "clock" },
+  { href: "/story/ideas", label: "Имена и слухи", icon: "bulb" },
+];
 
 /** Активный пункт: самое длинное совпадение («/npcs/builder» — это Сборщик, а не NPC). */
 export function activeHref(path: string): string | null {

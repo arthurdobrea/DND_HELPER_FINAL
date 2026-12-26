@@ -2,10 +2,10 @@
 import { seed } from "./temp-data.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addCoins, coinsText, coinsToGp, emptyBattle, noCoins, ordered, rollInitiative, sanitizeBattle, setNumber } from "../src/lib/battle.ts";
+import { MAX_COMBATANTS, addCoins, coinsText, concentrationDc, lootLeft, releaseWave, withHp, coinsToGp, emptyBattle, noCoins, ordered, rollInitiative, numberEnemies, sanitizeBattle, setNumber, undoLast, withLog } from "../src/lib/battle.ts";
 
 const { db, schema, world } = await seed();
-const { MAX_COMBATANTS, battleBrief, pushMonsters, readBattle } = await import("../src/lib/battle-store.ts");
+const { battleBrief, pushMonsters, readBattle } = await import("../src/lib/battle-store.ts");
 const { battleView } = await import("../src/lib/sync.ts");
 const wolf = { key: "wolf", name: "Wolf", dex: 15, ac: 13, hp: 11, cr: 0.25, type: "beast" };
 const save = (worldId, state) => db.insert(schema.battles).values({ worldId, state, updatedAt: new Date() }).run();
@@ -81,4 +81,93 @@ test("монеты", () => {
   assert.equal(coinsToGp(c), 15);
   assert.deepEqual(addCoins(c, noCoins()), c);
   assert.deepEqual([coinsText(c), coinsText(noCoins())], ["1 пм, 3 зм, 2 эм, 5 см, 50 мм", "—"]);
+});
+
+const man = (id, over = {}) => ({ id, kind: "monster", name: "Wolf", refKey: "", sheetId: 0, init: null, dex: 0, ac: 10, hp: 11, hpMax: 11, conditions: [], note: "", cr: 0, type: "", loot: null, ...over });
+const loot = { coins: noCoins(), items: [{ key: "k", name: "Меч", rarity: null, price: 1 }], trophies: [] };
+
+test("отмена возвращает хиты, убранных и добавленных, а заметки и отданную добычу не трогает", () => {
+  const start = numberEnemies({ started: true, combatants: [man("a"), man("b"), man("dead", { hp: 0, loot })] });
+  const step = (b, f, text) => withLog(b, numberEnemies(f(b)), text);
+  const each = (b, id, p) => ({ ...b, combatants: b.combatants.map((c) => (c.id === id ? { ...c, ...p } : c)) });
+
+  let b = step(start, (x) => each(x, "a", { hp: 0 }), "№1 Wolf: урон 11");
+  b = each(b, "a", { loot }); // добыча выпадает позже записи в журнал
+  b = step(b, (x) => ({ ...x, combatants: x.combatants.filter((c) => c.id !== "b") }), "№2 Wolf: убран");
+  b = step(b, (x) => ({ ...x, combatants: [...x.combatants, man("new")] }), "Добавлены: Wolf");
+  b = step(b, (x) => each(x, "dead", { conditions: ["Скован"] }), "№3 Wolf: состояние");
+  b = each(b, "dead", { note: "у двери", loot: { ...loot, items: [{ ...loot.items[0], givenTo: "Бран" }] } });
+  b = sanitizeBattle(JSON.parse(JSON.stringify(b))); // журнал переживает сохранение
+  assert.equal(b.log.length, 4);
+
+  b = undoLast(b);
+  const dead = b.combatants.find((c) => c.id === "dead");
+  assert.deepEqual([dead.conditions, dead.note, dead.loot.items[0].givenTo], [[], "у двери", "Бран"]);
+  b = undoLast(b);
+  assert.equal(b.combatants.some((c) => c.id === "new"), false);
+  b = numberEnemies(undoLast(b));
+  const plain = (c) => JSON.parse(JSON.stringify(c));
+  assert.deepEqual(plain(b.combatants.find((c) => c.id === "b")), plain(start.combatants[1]));
+  b = undoLast(b);
+  const a = b.combatants.find((c) => c.id === "a");
+  assert.deepEqual([a.hp, a.loot, a.num], [11, null, 1]);
+  assert.equal(b.log.length, 0);
+  assert.equal(undoLast(b), b);
+});
+
+test("отмена перехода в союзники возвращает номер; битый журнал не роняет бой", () => {
+  const start = numberEnemies({ started: false, combatants: [man("a"), man("b")] });
+  let b = withLog(start, numberEnemies({ ...start, combatants: start.combatants.map((c) => (c.id === "a" ? { ...c, side: "ally" } : c)) }), "в союзники");
+  b = numberEnemies(undoLast(sanitizeBattle(JSON.parse(JSON.stringify(b)))));
+  assert.deepEqual(b.combatants.map((c) => c.num), [1, 2]);
+  const bad = sanitizeBattle({ combatants: [man("a")], log: [null, { undo: 5 }, "x"] });
+  assert.equal(undoLast(bad).combatants.length, 1);
+});
+
+test("журнал не уходит игрокам: в нём настоящие имена врагов", () => {
+  const start = numberEnemies({ started: true, combatants: [man("a")] });
+  assert.equal(JSON.stringify(battleView(withLog(start, start, "№1 Wolf: урон 3"), null)).includes("Wolf"), false);
+});
+
+test("волна: игрокам не видна, выходит с номерами, отмена возвращает её обратно", () => {
+  const start = { ...numberEnemies({ started: true, combatants: [man("a")] }), waves: [{ id: "w", name: "Волна 1", units: [man("x"), man("y")] }] };
+  const saved = sanitizeBattle(JSON.parse(JSON.stringify(start)));
+  assert.equal(saved.waves[0].units.length, 2);
+  assert.equal(battleView(saved, null).order.length, 1);
+  assert.equal(JSON.stringify(battleView(saved, null)).includes("Волна"), false);
+
+  const out = withLog(saved, numberEnemies(releaseWave(saved, "w")), "вышли");
+  assert.deepEqual([out.combatants.map((c) => c.num), out.waves], [[1, 2, 3], []]);
+  const back = undoLast(sanitizeBattle(JSON.parse(JSON.stringify(out))));
+  assert.deepEqual([back.combatants.length, back.waves.map((w) => w.units.length)], [1, [2]]);
+
+  const full = { ...start, combatants: Array.from({ length: MAX_COMBATANTS - 1 }, (_, i) => man(`m${i}`)) };
+  assert.equal(releaseWave(full, "w"), null); // не помещается — никого молча не теряем
+});
+
+test("учёт для итога: урон, лечение и падения; отмена их откатывает", () => {
+  let c = man("a", { kind: "hero", hp: 10, hpMax: 20 });
+  c = { ...c, ...withHp(c, 4) };
+  c = { ...c, ...withHp(c, 0) };
+  c = { ...c, ...withHp(c, 7) };
+  assert.deepEqual([c.taken, c.healed, c.downs, c.hp], [10, 7, 1, 7]);
+  const b = { started: true, combatants: [c] };
+  const hit = withLog(b, { ...b, combatants: [{ ...c, ...withHp(c, 0), spent: { a1: 1 } }] }, "урон 7");
+  const saved = sanitizeBattle(JSON.parse(JSON.stringify(hit)));
+  assert.deepEqual([saved.combatants[0].taken, saved.combatants[0].spent], [17, { a1: 1 }]);
+  const undone = sanitizeBattle(undoLast(saved)).combatants[0];
+  assert.deepEqual([undone.taken, undone.downs, undone.spent, undone.hp], [10, 1, undefined, 7]);
+});
+
+test("Сл концентрации: половина урона, от 10 до 30", () => assert.deepEqual([1, 21, 22, 45, 90].map(concentrationDc), [10, 10, 11, 22, 30]));
+
+test("на делёж идёт только то, что ещё не отдано и не выложено", () => {
+  const coins = { ...noCoins(), gp: 5 };
+  const it = (name, over) => ({ key: name, name, rarity: null, price: 1, ...over });
+  const left = lootLeft({ started: true, combatants: [
+    man("a", { hp: 0, loot: { coins, items: [it("меч"), it("щит", { givenTo: "Бран" })], trophies: ["Клык (≈3 зм)"] } }),
+    man("b", { hp: 0, loot: { coins, items: [it("лук")], trophies: [], shared: true } }),
+    man("c", { hp: 0, loot: { coins, items: [], trophies: [] } }),
+  ] });
+  assert.deepEqual([left.coins.gp, left.items.map((i) => i.name), left.trophies], [10, ["меч"], ["Клык (≈3 зм)"]]);
 });

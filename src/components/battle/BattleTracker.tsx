@@ -2,18 +2,24 @@
 
 import { Ico } from "@/components/Ico";
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { clearBattle, loadBattle, rollBattleLoot, saveBattle, syncBattleHp } from "@/app/actions";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { clearBattle, dropMark, loadBattle, rollBattleLoot, saveBattle, syncBattleHp } from "@/app/actions";
+import { heroConcentration } from "@/app/battle/loot-actions";
+import { ConcentrationNote, Summary, Uses, Waves, tally, type Concentration } from "@/components/battle/BattleExtras";
 import { Modal } from "@/components/Modal";
 import { HpBar, PageHead, hpColor } from "@/components/PageHead";
 import { GiveItemMenu } from "@/components/character/GiveItem";
 import type { HeroPick } from "@/lib/heroes";
-import { MONSTER_TYPES, RARITIES, RARITY_COLORS, label } from "@/lib/catalog/labels";
+import type { WorldMark } from "@/lib/marks";
+import { DAMAGE_TYPES, MONSTER_TYPES, RARITIES, RARITY_COLORS, label } from "@/lib/catalog/labels";
 import {
   CONDITIONS,
+  MAX_COMBATANTS,
   addCoins,
   coinsText,
   coinsToGp,
+  concentrationDc,
   emptyBattle,
   isDown,
   isEnemy,
@@ -21,17 +27,23 @@ import {
   numberEnemies,
   setNumber,
   ordered,
+  releaseWave,
   rollInitiative,
   titleOf,
   uid,
+  undoLast,
+  withHp,
+  withLog,
   type Battle,
   type Combatant,
+  type Wave,
 } from "@/lib/battle";
-import { xpForCr } from "@/lib/encounter";
+import { FACTOR_TEXT, applyFactor, damageFactor, petrified, weaponMatters } from "@/lib/damage";
+import { usesOf, type Use } from "@/lib/uses";
 import type { RawMonster } from "@/lib/catalog/monsters";
 import { StatBlock } from "@/components/StatBlock";
 
-export type PartyEntry = { id: number; name: string; sub: string; ac: number; hp: number; hpMax: number; initBonus: number; monsterKey: string; cr: number; type: string };
+export type PartyEntry = { id: number; name: string; sub: string; ac: number; hp: number; hpMax: number; initBonus: number; monsterKey: string; cr: number; type: string; /** Картинка NPC. */ portrait?: number };
 
 type Hit = { key: string; name: string; type: string; typeLabel: string; cr: number; crLabel: string; hp: number; ac: number; dex: number; source: string; starred?: boolean };
 
@@ -43,7 +55,7 @@ const crText = (v: number) => (v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 
 const KIND_ICON = { hero: "person", npc: "mask", monster: "claw" } as const;
 
 /** Строка участника. Враг — на красном, с номером фигурки вместо инициативы. Выбранный (открыт в центре) обведён. */
-function OrderRow({ c, selected, onSelect }: { c: Combatant; selected: boolean; onSelect: () => void }) {
+function OrderRow({ c, marks, selected, onSelect }: { c: Combatant; marks: WorldMark[]; selected: boolean; onSelect: () => void }) {
   const down = isDown(c);
   const foe = isEnemy(c);
   const soft = foe ? "text-text/80" : "text-muted";
@@ -66,6 +78,11 @@ function OrderRow({ c, selected, onSelect }: { c: Combatant; selected: boolean; 
             {!foe && <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: "#6fb6ff" }} />}
             <span className="truncate">{state}</span>
           </span>
+          {!down && marks.map((m) => (
+            <span key={`${m.hero}-${m.name}`} className="block text-sm font-bold break-words">
+              ✦ {m.title} <span className="font-normal">· {m.heroName}</span>
+            </span>
+          ))}
         </span>
         <span className="font-bold">
           {Math.max(0, c.hp)}
@@ -81,35 +98,63 @@ function OrderRow({ c, selected, onSelect }: { c: Combatant; selected: boolean; 
 
 // ---------- Выбранный участник ----------
 
+/** Метка на типе урона: что с ним сделает это существо. */
+const FACTOR_MARK: Record<string, string> = { "0": "0", "0.5": "½", "2": "×2" };
+
 function Focus({
   c,
+  stats,
+  uses,
+  portrait,
+  marks,
   onChange,
   onNumber,
   onRemove,
   onDuplicate,
 }: {
   c: Combatant;
-  onChange: (patch: Partial<Combatant>) => void;
+  /** Статблок: по нему считаются сопротивления. null — ещё не загружен или его нет. */
+  stats: RawMonster | null;
+  uses: Use[];
+  portrait?: number;
+  /** Что на нём висит от героев. */
+  marks: WorldMark[];
+  /** log — запись в журнал; без неё правка в журнал не идёт. */
+  onChange: (patch: Partial<Combatant>, log?: string) => void;
   onNumber: (n: number) => void;
   onRemove: () => void;
   onDuplicate: () => void;
 }) {
   const [amount, setAmount] = useState("");
+  const [type, setType] = useState("");
+  const [magic, setMagic] = useState(false);
   const n = Math.max(0, Math.floor(Number(amount) || 0));
   const ally = !isEnemy(c);
   const pct = Math.max(0, Math.min(100, (Math.max(0, c.hp) / c.hpMax) * 100));
   const sheet = c.kind === "npc" ? `/npcs/${c.sheetId}` : c.kind === "hero" ? `/characters/${c.sheetId}` : null;
+  const defenses = stats && (c.conditions.includes("Окаменел") ? petrified(stats) : stats);
+  const factorOf = (t: string) => (defenses ? damageFactor(defenses, t, magic) : 1);
+  const factor = type ? factorOf(type) : 1;
+  const hit = applyFactor(n, factor);
   const apply = (sign: -1 | 1) => {
     if (n === 0) return;
-    onChange({ hp: Math.max(0, Math.min(c.hpMax, c.hp + sign * n)) });
+    const by = sign < 0 ? hit : n;
+    const why = sign < 0 && type ? ` (${[label(DAMAGE_TYPES, type).toLowerCase(), factor !== 1 && `${FACTOR_TEXT[factor]}, было ${n}`].filter(Boolean).join(", ")})` : "";
+    onChange({ hp: Math.max(0, Math.min(c.hpMax, c.hp + sign * by)) }, `${titleOf(c)}: ${sign < 0 ? "урон" : "лечение"} ${by}${why}`);
     setAmount("");
+    setType(""); // следующий удар — другим оружием: забытый тип молча урезал бы урон
   };
   return (
     <section className={`card p-4 sm:p-5 ${ally ? "" : "foe"}`} aria-label={`Участник: ${titleOf(c)}`}>
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto min-w-0">
           <h2 className="flex items-center gap-2.5 font-display text-[1.8rem] leading-tight">
-            <Ico n={KIND_ICON[c.kind]} size={26} className={ally ? "text-[#6fb6ff]" : "text-blood"} />
+            {portrait ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/api/show/${portrait}`} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover object-top" />
+            ) : (
+              <Ico n={KIND_ICON[c.kind]} size={26} className={ally ? "text-[#6fb6ff]" : "text-blood"} />
+            )}
             <span className="min-w-0 break-words">{c.name}</span>
           </h2>
           <p className="text-muted">
@@ -126,7 +171,7 @@ function Focus({
         <button type="button" className="btn btn-ghost" onClick={onDuplicate} title="Добавить ещё одного такого же">
           Копия
         </button>
-        <button type="button" className="btn btn-ghost" onClick={() => onChange({ side: ally ? "enemy" : "ally", init: null })}>
+        <button type="button" className="btn btn-ghost" onClick={() => onChange({ side: ally ? "enemy" : "ally", init: null }, `${titleOf(c)}: ${ally ? "теперь враг" : "теперь союзник"}`)}>
           {ally ? "Во враги" : "В союзники"}
         </button>
         <button type="button" className="btn btn-ghost btn-danger" onClick={onRemove} title="Убрать из боя">
@@ -173,7 +218,7 @@ function Focus({
 
       <div className="mt-4 grid grid-cols-[1fr_minmax(5rem,8rem)_1fr] gap-2">
         <button type="button" className="btn min-h-12 bg-blood text-base text-[#2b0503]" onClick={() => apply(-1)} disabled={n === 0}>
-          Урон
+          Урон{n > 0 && factor !== 1 && ` ${hit}`}
         </button>
         <input
           value={amount}
@@ -194,17 +239,57 @@ function Focus({
             {x}
           </button>
         ))}
-        <button type="button" className="chip" onClick={() => onChange({ hp: c.hpMax })}>
+        <button type="button" className="chip" onClick={() => onChange({ hp: c.hpMax }, `${titleOf(c)}: все хиты`)}>
           все хиты
         </button>
       </div>
+
+      {defenses && (
+        <div className="mt-3">
+          <div className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            <span>Тип урона, если важен</span>
+            {weaponMatters(defenses) && (
+              <label className="flex items-center gap-2 text-text" title="Или оружие из материала, который пробивает защиту этого существа: серебро, адамантин">
+                <input type="checkbox" checked={magic} onChange={(e) => setMagic(e.target.checked)} /> оружие магическое
+              </label>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {Object.entries(DAMAGE_TYPES).map(([t, name]) => {
+              const f = factorOf(t);
+              return (
+                <button key={t} type="button" aria-pressed={type === t} title={f === 1 ? undefined : FACTOR_TEXT[f]} className={`chip ${type === t ? "chip-on" : f === 1 ? "" : "!border-text !text-text"}`} onClick={() => setType(type === t ? "" : t)}>
+                  {name}
+                  {f !== 1 && <b>{FACTOR_MARK[f]}</b>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <Uses c={c} uses={uses} onChange={onChange} />
+
+      {marks.length > 0 && (
+        <>
+          <h3 className="mt-5 mb-2 font-display text-lg">Эффекты героев</h3>
+          <div className="flex flex-wrap gap-1.5">
+            {marks.map((m) => (
+              <button key={`${m.hero}-${m.name}`} type="button" className="chip chip-on" title="Снять: уйдёт и у игрока на телефоне" onClick={() => dropMark(m.hero, m.target, m.name)}>
+                ✦ {m.title} · {m.heroName}
+                {m.held && ", концентрация"} ✕
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <h3 className="mt-5 mb-2 font-display text-lg">Состояния</h3>
       <div className="flex flex-wrap gap-1.5">
         {CONDITIONS.map((x) => {
           const on = c.conditions.includes(x);
           return (
-            <button key={x} type="button" aria-pressed={on} className={`chip ${on ? "chip-on" : ""}`} onClick={() => onChange({ conditions: on ? c.conditions.filter((y) => y !== x) : [...c.conditions, x] })}>
+            <button key={x} type="button" aria-pressed={on} className={`chip ${on ? "chip-on" : ""}`} onClick={() => onChange({ conditions: on ? c.conditions.filter((y) => y !== x) : [...c.conditions, x] }, `${titleOf(c)}: ${on ? "снято" : "состояние"} «${x}»`)}>
               {x}
             </button>
           );
@@ -225,10 +310,12 @@ const monsterHref = (key: string) => (key.startsWith("forge:") ? `/ai-forge?open
 
 type Detail = { key: string; entry?: RawMonster; error?: boolean };
 
-function MonsterDetail({ monsterKey }: { monsterKey: string }) {
+/** Статблок существа; null — ещё загружается (или ключа нет). */
+function useMonster(monsterKey: string): Detail | null {
   const [res, setRes] = useState<Detail | null>(null);
 
   useEffect(() => {
+    if (!monsterKey) return;
     const ctl = new AbortController();
     fetch(`/api/monsters/detail?${new URLSearchParams({ key: monsterKey })}`, { signal: ctl.signal })
       .then((r) => (r.ok ? (r.json() as Promise<{ entry: RawMonster }>) : Promise.reject(new Error("fail"))))
@@ -239,7 +326,10 @@ function MonsterDetail({ monsterKey }: { monsterKey: string }) {
     return () => ctl.abort();
   }, [monsterKey]);
 
-  const cur = res?.key === monsterKey ? res : null;
+  return monsterKey && res?.key === monsterKey ? res : null;
+}
+
+function MonsterDetail({ monsterKey, cur }: { monsterKey: string; cur: Detail | null }) {
   if (!cur) return <p className="card p-6 text-center text-muted">Загружаю статблок…</p>;
   if (cur.error || !cur.entry) return <p className="card p-6 text-center text-muted">Статблок не найден: возможно, существо удалили.</p>;
   return (
@@ -468,7 +558,7 @@ function AddPanel({
 
 // ---------- Трекер ----------
 
-export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initial: Battle; heroes: PartyEntry[]; npcs: PartyEntry[]; appHeroes?: HeroPick[] }) {
+export function BattleTracker({ initial, heroes, npcs, appHeroes = [], marks = [], split }: { initial: Battle; heroes: PartyEntry[]; npcs: PartyEntry[]; appHeroes?: HeroPick[]; marks?: WorldMark[]; /** Делёж добычи. */ split?: ReactNode }) {
   const [battle, setBattle] = useState(initial);
   const [saved, setSaved] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -480,6 +570,17 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
   const focusRef = useRef<HTMLDivElement>(null);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(0);
+  // Куда добавляем: в бой (undefined), в новую волну (null) или в готовую.
+  const [toWave, setToWave] = useState<string | null | undefined>(undefined);
+  const [conc, setConc] = useState<Concentration | null>(null);
+  const [summary, setSummary] = useState(false);
+
+  const router = useRouter();
+  useEffect(() => {
+    const load = () => router.refresh();
+    window.addEventListener("dnd:marks", load);
+    return () => window.removeEventListener("dnd:marks", load);
+  }, [router]);
 
   // Бой могли изменить с другой страницы, а браузер — показать сохранённую копию этой: сверяемся с сервером.
   useEffect(() => {
@@ -503,8 +604,10 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
     saveBattle(latest.current).then(() => setSaved(!dirty.current));
   }
 
-  function update(fn: (b: Battle) => Battle) {
-    const next = numberEnemies(fn(latest.current));
+  /** log — запись в журнал: такую правку можно отменить. */
+  function update(fn: (b: Battle) => Battle, log?: string) {
+    const changed = numberEnemies(fn(latest.current));
+    const next = log ? withLog(latest.current, changed, log) : changed;
     latest.current = next;
     setBattle(next);
     dirty.current = true;
@@ -521,31 +624,76 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
     [],
   );
 
-  const patch = (id: string, p: Partial<Combatant>) => update((b) => ({ ...b, combatants: b.combatants.map((c) => (c.id === id ? { ...c, ...p } : c)) }));
+  const undo = () => {
+    setConc(null); // напоминание могло быть об отменённом уроне
+    update(undoLast);
+  };
+
+  const patch = (id: string, p: Partial<Combatant>, log?: string) => update((b) => ({ ...b, combatants: b.combatants.map((c) => (c.id === id ? { ...c, ...p } : c)) }), log);
 
   /** Хиты монстра: при падении до 0 выпадает добыча, при воскрешении — сбрасывается. */
-  function setHp(c: Combatant, hp: number) {
+  function setHp(c: Combatant, hp: number, log?: string) {
     const dies = c.kind === "monster" && hp <= 0 && !c.loot;
-    patch(c.id, { hp, ...(hp > 0 && c.loot ? { loot: null } : {}) });
+    patch(c.id, { ...withHp(c, hp), ...(hp > 0 && c.loot ? { loot: null } : {}) }, log);
     if (dies) {
       rollBattleLoot(c.cr, c.type).then((loot) => update((b) => ({ ...b, combatants: b.combatants.map((x) => (x.id === c.id && isDown(x) && !x.loot ? { ...x, loot } : x)) })));
     }
   }
+
+  /** Урон по тому, кто держит концентрацию, — напомнить о спасброске. У героя её знает приложение игрока. */
+  function checkConcentration(c: Combatant, damage: number) {
+    const marked = c.conditions.includes("Концентрация");
+    const show = (spell: string) => setConc({ id: c.id, dc: concentrationDc(damage), spell, down: damage >= c.hp });
+    if (c.kind === "hero" && c.sheetId) heroConcentration(c.sheetId).then((spell) => (spell || marked) && show(spell)).catch(() => marked && show(""));
+    else if (marked) show("");
+  }
+
+  function addToWave(items: Omit<Combatant, "id">[]) {
+    const waves = latest.current.waves ?? [];
+    const units = items.map((it) => ({ ...it, id: uid() }));
+    const wave = waves.find((w) => w.id === toWave);
+    const id = wave?.id ?? uid();
+    const name = wave?.name ?? `Волна ${Math.max(0, ...waves.map((w) => Number(/\d+$/.exec(w.name)?.[0]) || 0)) + 1}`;
+    setToWave(id); // следующие нажатия в этом же окне — в ту же волну
+    update((b) => ({ ...b, waves: wave ? waves.map((w) => (w.id === id ? { ...w, units: [...w.units, ...units].slice(0, MAX_COMBATANTS) } : w)) : [...waves, { id, name, units }] }), `${name}: собрано ${(wave?.units.length ?? 0) + units.length}`);
+  }
+
+  function release(w: Wave) {
+    const next = releaseWave(latest.current, w.id);
+    if (!next) return alert(`В бою может быть не больше ${MAX_COMBATANTS} участников. Уберите поверженных и попробуйте снова.`);
+    update(() => (next.started ? rollInitiative(next, "allies") : next), `Вышли на поле: ${w.name}`);
+  }
+
+  const finish = () =>
+    start(async () => {
+      await clearBattle();
+      latest.current = emptyBattle();
+      setBattle(latest.current);
+      dirty.current = false;
+      setSummary(false);
+      setConc(null);
+    });
+  const saveHeroHp = () => syncBattleHp(latest.current.combatants.filter((c) => c.kind !== "monster" && c.sheetId > 0).map((c) => ({ sheetId: c.sheetId, hp: c.hp })));
 
   function add(items: Omit<Combatant, "id">[]) {
     update((b) => {
       const next = { ...b, combatants: [...b.combatants, ...items.map((it) => ({ ...it, id: uid() }))] };
       // В идущем бою новый союзник (не герой) сразу получает инициативу; номера врагам раздаёт update.
       return b.started ? rollInitiative(next, "allies") : next;
-    });
+    }, `Добавлены: ${items.length > 1 && items.every((x) => x.name === items[0].name) ? `${items[0].name} ×${items.length}` : items.map((x) => x.name).join(", ")}`);
   }
 
   const list = ordered(battle.combatants);
   // В центре — выбранный участник; пока никого не выбрали, первый в списке.
   const focus = list.find((c) => c.id === picked) ?? list[0];
+  const monster = useMonster(focus && focus.kind !== "hero" ? focus.refKey : "");
+  const stats = monster?.entry ?? null;
+  const uses = useMemo(() => (stats ? usesOf(stats) : []), [stats]);
+  const log = battle.log ?? [];
+  const waves = battle.waves ?? [];
   const fallen = battle.combatants.filter((c) => c.kind === "monster" && isDown(c));
-  const heroCount = battle.combatants.filter((c) => c.kind === "hero").length;
-  const xp = fallen.reduce((n, c) => n + xpForCr(c.cr), 0);
+  const { heroes: inBattle, xp } = tally(battle);
+  const heroCount = inBattle.length;
   const totalCoins = fallen.reduce((acc, c) => (c.loot ? addCoins(acc, c.loot.coins) : acc), noCoins());
   const allItems = fallen.flatMap((c) => c.loot?.items ?? []);
   const allTrophies = fallen.flatMap((c) => c.loot?.trophies ?? []);
@@ -565,9 +713,9 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
   }
 
   const modal = adding && (
-    <Modal title="Добавить в бой" onClose={() => setAdding(false)}>
+    <Modal title={toWave === undefined ? "Добавить в бой" : "Подкрепление"} onClose={() => setAdding(false)}>
       <div className="mb-3 flex items-center gap-3">
-        <h2 className="font-display text-2xl">Добавить в бой</h2>
+        <h2 className="font-display text-2xl">{toWave === undefined ? "Добавить в бой" : (waves.find((w) => w.id === toWave)?.name ?? "Новая волна")}</h2>
         {added > 0 && <span className="text-accent">добавлено: {added}</span>}
         <button type="button" className="btn ml-auto" onClick={() => setAdding(false)}>
           Готово
@@ -577,28 +725,47 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
         heroes={heroes}
         npcs={npcs}
         onAdd={(items) => {
-          add(items);
+          if (toWave === undefined) add(items);
+          else addToWave(items);
           setAdded((n) => n + items.length);
         }}
       />
     </Modal>
   );
-  const openAdd = () => {
+  const openAdd = (wave?: string | null) => {
+    setToWave(wave);
     setAdded(0);
     setAdding(true);
   };
+  const wavesCard = (
+    <Waves
+      waves={waves}
+      onAdd={openAdd}
+      onRelease={release}
+      onRemove={(w) => update((b) => ({ ...b, waves: (b.waves ?? []).filter((x) => x.id !== w.id) }), `${w.name}: убрана`)}
+    />
+  );
 
   if (list.length === 0)
     return (
       <div className="mx-auto w-full max-w-[94rem] p-4 sm:p-6">
         <PageHead title="Бой" sub="Пока никого. Соберите участников сами или возьмите готовое столкновение." />
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-primary min-h-11 px-4" onClick={openAdd}>
+          <button type="button" className="btn btn-primary min-h-11 px-4" onClick={() => openAdd()}>
             <Ico n="plus" /> Добавить участников
           </button>
           <Link href="/encounters" className="btn min-h-11 px-4">
             <Ico n="cross" /> К столкновениям
           </Link>
+          {log.length > 0 && (
+            <button type="button" className="btn min-h-11 px-4" onClick={undo} title={`Отменить: ${log.at(-1)!.text}`}>
+              <Ico n="back" /> Отменить
+            </button>
+          )}
+        </div>
+        <div className="mt-5 grid max-w-3xl items-start gap-4 md:grid-cols-2">
+          {split}
+          {waves.length > 0 && wavesCard}
         </div>
         {modal}
       </div>
@@ -615,27 +782,17 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
           </>
         }
       >
-        <button type="button" className="btn min-h-11" onClick={openAdd}>
+        <button type="button" className="btn min-h-11" disabled={log.length === 0} onClick={undo} title={log.length ? `Отменить: ${log.at(-1)!.text}` : "Отменять нечего"}>
+          <Ico n="back" /> Отменить
+        </button>
+        <button type="button" className="btn min-h-11" onClick={() => openAdd()}>
           <Ico n="plus" /> Добавить
         </button>
         <button type="button" className="btn min-h-11" onClick={() => update((b) => rollInitiative(b, "all"))} title="Бросить d20 + ловкость героям и союзникам. Врагам не бросается: у них номера">
           <Ico n="dice" /> Инициатива
         </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-danger min-h-11"
-          disabled={pending}
-          onClick={() =>
-            confirm("Закончить бой и очистить трекер?") &&
-            start(async () => {
-              await clearBattle();
-              latest.current = emptyBattle();
-              setBattle(latest.current);
-              dirty.current = false;
-            })
-          }
-        >
-          Закончить
+        <button type="button" className="btn btn-ghost min-h-11" disabled={pending} onClick={() => setSummary(true)} title="Урон, опыт и добыча. Отсюда же бой заканчивают">
+          <Ico n="check" /> Итог
         </button>
         {!battle.started && (
           <button type="button" className="btn btn-primary min-h-11 px-5 text-base" onClick={() => update((b) => ({ ...rollInitiative(b, "allies"), started: true }))} title="Показать бой игрокам на телефонах">
@@ -647,7 +804,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
       <div className="grid items-start gap-4 md:grid-cols-[minmax(17rem,4fr)_minmax(0,7fr)] xl:grid-cols-[minmax(18rem,4fr)_minmax(0,7fr)_minmax(15rem,3fr)]">
         <ol className="space-y-1.5" aria-label="Участники боя">
           {list.map((c) => (
-            <OrderRow key={c.id} c={c} selected={focus?.id === c.id} onSelect={() => {
+            <OrderRow key={c.id} c={c} marks={marks.filter((m) => m.target === c.id)} selected={focus?.id === c.id} onSelect={() => {
                 setPicked(c.id);
                 // На телефоне карточка участника ниже списка: показываем её сразу
                 if (window.innerWidth < 768) requestAnimationFrame(() => focusRef.current?.scrollIntoView({ block: "start" }));
@@ -656,27 +813,60 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
         </ol>
 
         <div ref={focusRef} className="min-w-0 scroll-mt-20 space-y-4">
+          {conc && list.some((c) => c.id === conc.id) && (
+            <ConcentrationNote
+              who={list.find((c) => c.id === conc.id)!}
+              data={conc}
+              onKeep={() => setConc(null)}
+              onLose={() => {
+                const who = list.find((c) => c.id === conc.id)!;
+                if (who.conditions.includes("Концентрация")) patch(who.id, { conditions: who.conditions.filter((x) => x !== "Концентрация") }, `${titleOf(who)}: концентрация потеряна`);
+                setConc(null);
+              }}
+            />
+          )}
           {focus && (
             <>
               <Focus
                 key={focus.id}
                 c={focus}
-                onChange={(p) => ("hp" in p && typeof p.hp === "number" ? setHp(focus, p.hp) : patch(focus.id, p))}
+                stats={stats}
+                uses={uses}
+                marks={marks.filter((m) => m.target === focus.id)}
+                portrait={focus.kind === "npc" ? npcs.find((n) => n.id === focus.sheetId)?.portrait : undefined}
+                onChange={(p, text) => {
+                  if (typeof p.hp !== "number") return patch(focus.id, p, text);
+                  if (p.hp < focus.hp) checkConcentration(focus, focus.hp - p.hp);
+                  setHp(focus, p.hp, text);
+                }}
                 onNumber={(n) => update((b) => setNumber(b, focus.id, n))}
                 onRemove={() => {
-                  if (!confirm(`Убрать «${titleOf(focus)}» из боя?`)) return;
                   setPicked(null);
-                  update((b) => ({ ...b, combatants: b.combatants.filter((x) => x.id !== focus.id) }));
+                  update((b) => ({ ...b, combatants: b.combatants.filter((x) => x.id !== focus.id) }), `${titleOf(focus)}: убран из боя`);
                 }}
-                onDuplicate={() => add([{ ...focus, num: undefined, init: null, loot: null, hp: focus.hpMax, conditions: [], note: "" }])}
+                onDuplicate={() => add([{ ...focus, num: undefined, init: null, loot: null, hp: focus.hpMax, conditions: [], note: "", spent: undefined, taken: undefined, healed: undefined, downs: undefined }])}
               />
-              {focus.kind !== "hero" && focus.refKey && <MonsterDetail monsterKey={focus.refKey} />}
+              {focus.kind !== "hero" && focus.refKey && <MonsterDetail monsterKey={focus.refKey} cur={monster} />}
             </>
           )}
         </div>
 
-      {/* ---------- Добыча и опыт ---------- */}
+      {/* ---------- Журнал, добыча и опыт ---------- */}
         <aside className="grid content-start gap-3 md:col-span-2 md:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
+        {split}
+        {wavesCard}
+        {log.length > 0 && (
+          <div className="card p-4">
+            <h2 className="font-display text-xl">Журнал</h2>
+            <ol className="mt-2 max-h-56 space-y-1 overflow-y-auto text-sm">
+              {log.toReversed().map((e, i) => (
+                <li key={`${e.at}-${i}`} className={i === 0 ? "font-bold" : "text-muted"}>
+                  {e.text}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
         <div className="card p-4">
           <h2 className="font-display text-xl">Добыча и опыт</h2>
           {fallen.length === 0 ? (
@@ -702,16 +892,18 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
           <div key={c.id} className="card p-3">
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate font-display text-base"><Ico e="☠" /> {titleOf(c)}</span>
-              <button
+              {!c.loot?.shared && <button
                 type="button"
                 className="btn px-2 py-0.5 text-xs"
                 title="Выбросить добычу заново"
                 onClick={() => rollBattleLoot(c.cr, c.type).then((loot) => update((b) => ({ ...b, combatants: b.combatants.map((x) => (x.id === c.id ? { ...x, loot } : x)) })))}
               >
                 <Ico e="🎲" />
-              </button>
+              </button>}
             </div>
-            {c.loot ? (
+            {c.loot?.shared ? (
+              <p className="mt-2 text-sm text-muted">Добыча у игроков на дележе.</p>
+            ) : c.loot ? (
               <ul className="mt-2 space-y-1 text-sm">
                 <li><Ico e="🪙" /> {coinsText(c.loot.coins)}</li>
                 {c.loot.items.map((i, idx) => (
@@ -756,7 +948,7 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
             title="Записать текущие хиты героев и NPC из боя в их листы"
             onClick={() =>
               start(async () => {
-                await syncBattleHp(battle.combatants.filter((c) => c.kind !== "monster" && c.sheetId > 0).map((c) => ({ sheetId: c.sheetId, hp: c.hp })));
+                await saveHeroHp();
               })
             }
           >
@@ -766,6 +958,15 @@ export function BattleTracker({ initial, heroes, npcs, appHeroes = [] }: { initi
       </aside>
       </div>
       {modal}
+      {summary && (
+        <Summary
+          battle={battle}
+          onShared={() => update((b) => ({ ...b, combatants: b.combatants.map((c) => (c.kind === "monster" && isDown(c) && c.loot ? { ...c, loot: { ...c.loot, shared: true } } : c)) }))}
+          onSaveHp={async () => void (await saveHeroHp())}
+          onFinish={finish}
+          onClose={() => setSummary(false)}
+        />
+      )}
     </div>
   );
 }

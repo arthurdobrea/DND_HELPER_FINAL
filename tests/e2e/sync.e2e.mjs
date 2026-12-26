@@ -12,7 +12,7 @@ import WebSocket from "ws";
 import { rawItems } from "../fixtures/items.mjs";
 
 const KEY = "test-key";
-let base, wsPort, server, log = "", world, hero;
+let base, wsPort, server, log = "", world, hero, npc;
 
 const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 
@@ -20,6 +20,7 @@ before(async () => {
   const s = await seed();
   world = s.world("Мир");
   hero = s.hero(world, "Бран", { hpCurrent: 20, hpMax: 28 });
+  npc = s.hero(world, "Мирон", {}, "npc");
   // Каталог кладём сами: с пустым сервер пошёл бы за ним в интернет.
   for (const r of rawItems) s.db.insert(s.schema.catalog).values({ kind: "items", key: r.key, data: JSON.stringify(r) }).run();
   s.db.$client.close();
@@ -118,9 +119,105 @@ test("бой мастера виден телефону: враг без име�
   assert.equal(JSON.stringify(body).includes("Wolf"), false);
 });
 
+test("заклинание героя на враге: мастер видит метку, снял — у телефона её тоже нет", async () => {
+  const { ws, wait } = await hear(`key=${KEY}`);
+  await phone("POST", `/characters/${hero}/marks`, { marks: [{ target: "w", name: "Hold Person", title: "Hold Person", held: "Hold Person" }] });
+  await wait("marks");
+  ws.close();
+  const page = async () => (await fetch(`${base}/battle`, { headers: { Cookie: `dnd_key=${KEY}; dnd_world=${world}` } })).text();
+  assert.ok((await page()).includes("✦"), "метки нет на странице боя");
+  const enemy = async () => (await phone("GET", `/battle?world=${world}`)).body.order.find((x) => x.id === "w").marks;
+  assert.deepEqual(await enemy(), [{ hero, name: "Hold Person", held: "Hold Person" }]);
+  await master("dropMark", hero, "w", "Hold Person");
+  assert.deepEqual(await enemy(), []);
+});
+
+test("игрок просит купить — мастер продаёт: монеты списаны, вещь пришла, остаток меньше", async () => {
+  await master("toggleShopItem", "srd_cloak");
+  await master("setShopOpen", true);
+  const shelf = async () => (await phone("GET", `/shop?world=${world}`)).body.items[0];
+  const item = await shelf();
+  await phone("PUT", `/characters/${hero}`, { sheet: { coins: { cp: 0, sp: 0, ep: 0, gp: 60, pp: 0 } } });
+  const { ws, wait } = await hear(`key=${KEY}`);
+  await phone("POST", `/characters/${hero}/order`, { item: item.id, qty: 1 });
+  await wait("order");
+  ws.close();
+  const page = await (await fetch(`${base}/shop`, { headers: { Cookie: `dnd_key=${KEY}; dnd_world=${world}` } })).text();
+  assert.ok(page.includes("Хотят купить"), "нет заявки на странице магазина");
+
+  assert.match(await master("sellOrder", 1, 61), /не хватает монет/);
+  await master("sellOrder", 1, 50.5);
+  const { body } = await phone("GET", `/characters/${hero}`);
+  assert.deepEqual([body.sheet.coins.gp, body.sheet.coins.sp, body.orders, body.gifts.length], [9, 5, [], 1]);
+  assert.equal(await shelf(), undefined); // была последняя
+  assert.match(await master("sellOrder", 1, 1), /уже нет/); // второе нажатие не продаёт ещё раз
+});
+
+test("картинка показана и убрана, отдых партии виден телефону", async () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const put = (body, headers = {}) => fetch(`${base}/api/show/upload`, { method: "PUT", body, headers: { Cookie: `dnd_key=${KEY}; dnd_world=${world}`, "x-title": encodeURIComponent("Письмо"), "x-show": "1", ...headers } });
+  assert.equal((await put(jpeg, { Cookie: "" })).status, 401);
+  assert.equal((await put(Buffer.from("<script>"))).status, 400);
+  assert.equal((await put(jpeg)).status, 201);
+  const { show, rests } = (await phone("GET", `/characters/${hero}`)).body;
+  assert.equal(show.title, "Письмо");
+  assert.equal((await phone("GET", `/show/${show.id}`)).body.image, jpeg.toString("base64"));
+  await master("showPicture", null);
+  await master("partyRest", "long");
+  const after = (await phone("GET", `/characters/${hero}`)).body;
+  assert.deepEqual([after.show, after.rests.long, after.sheet.hpCurrent], [null, rests.long + 1, 13]); // хиты восстановит сам телефон
+});
+
+test("добычу выложили — игрок попросил — вещь и монеты дошли, второй раз не отдать", async () => {
+  await phone("PUT", `/characters/${hero}`, { sheet: { coins: { cp: 0, sp: 0, ep: 0, gp: 1, pp: 0 } } });
+  const had = (await phone("GET", `/characters/${hero}`)).body.gifts.length;
+  await master("shareLoot", { coins: { cp: 5, sp: 0, ep: 0, gp: 12, pp: 0 }, items: [{ key: "srd_cloak", name: "Cloak", rarity: "uncommon", price: 1 }], trophies: ["Клык (≈12 зм)"] });
+  const { items, coinsCp } = (await phone("GET", `/loot?world=${world}`)).body;
+  assert.deepEqual([items.length, items[1].name, coinsCp], [2, "Клык", 1205]);
+
+  const { ws, wait } = await hear(`key=${KEY}`);
+  await phone("POST", `/characters/${hero}/want`, { item: items[1].id, want: true });
+  await wait("want");
+  ws.close();
+  await master("giveLoot", items[1].id, hero);
+  assert.match(await master("giveLoot", items[1].id, hero), /уже отдали/);
+  await master("giveLoot", items[0].id, null);
+  await master("splitLootCoins", [hero]);
+  assert.match(await master("splitLootCoins", [hero]), /больше нет/);
+  const { body } = await phone("GET", `/characters/${hero}`);
+  assert.deepEqual([body.loot, body.gifts.length - had, body.gifts.at(-1).costCp, body.sheet.coins.gp, body.sheet.coins.cp], [0, 1, 1200, 13, 5]);
+});
+
+test("портрет: без имени игроки его не узнают", async () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9]);
+  await fetch(`${base}/api/show/upload`, { method: "PUT", body: jpeg, headers: { Cookie: `dnd_key=${KEY}; dnd_world=${world}`, "x-title": encodeURIComponent("Мирон"), "x-src": `npc:${npc}` } });
+  const show = async () => (await phone("GET", `/characters/${hero}`)).body.show;
+  await master("showPortrait", npc, false);
+  assert.equal((await show()).title, "");
+  await master("showPortrait", npc, true);
+  assert.equal((await show()).title, "Мирон");
+  await master("showPicture", null);
+});
+
+test("квесты, фракции и угрозы сохраняются и видны на столе мастера", async () => {
+  await master("saveQuest", null, { title: "Найти брата", goal: "Обыскать порт" });
+  await master("saveFaction", null, { name: "Синий плащ" });
+  for (let i = 0; i < 5; i++) await master("setAttitude", 1, 3 + i); // выше союзников не бывает
+  await master("saveThreat", null, { title: "Ритуал", days: "0", hours: "5" });
+  await master("partyRest", "long");
+});
+
+test("удалённый мир возвращается из копии", async () => {
+  await master("deleteWorld", world);
+  assert.deepEqual((await phone("GET", "/worlds")).body.worlds, []);
+  const [name] = fs.readdirSync(`${dir}/backups`).filter((n) => /^\d/.test(n)).sort().reverse();
+  await master("restore", name);
+  assert.deepEqual((await phone("GET", "/worlds")).body.worlds.map((w) => [w.name, w.characters[0].name]), [["Мир", "Бран"]]);
+});
+
 test("страницы мастера открываются с этими данными", async () => {
   const ok = { headers: { Cookie: `dnd_key=${KEY}; dnd_world=${world}` }, redirect: "manual" };
-  for (const [path, text] of [["/heroes", "Longsword"], [`/heroes/${hero}`, "Ищет брата"], ["/battle", "Wolf"], ["/table", "Идёт бой"], ["/connect", "Бран"]]) {
+  for (const [path, text] of [["/heroes", "Longsword"], [`/heroes/${hero}`, "Ищет брата"], ["/battle", "Wolf"], ["/table", "Идёт бой"], ["/connect", "Бран"], ["/show", "Мирон"], ["/table", "Найти брата"], ["/table", "случилось 3 ч назад"], ["/story/quests", "Обыскать порт"], ["/story/factions", "Союзники"], ["/story/threats", "Ритуал"], ["/story/ideas", "Таверны"], ["/npcs", "Мирон"], ["/show", "Письмо"], ["/shop", "Открыт для игроков"], ["/backup", "Перед удалением мира"]]) {
     const r = await fetch(`${base}${path}`, ok);
     assert.equal(r.status, 200, `${path}\n${log.slice(-1500)}`);
     assert.ok((await r.text()).includes(text), `${path}: нет «${text}»`);

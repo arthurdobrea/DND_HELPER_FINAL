@@ -1,7 +1,8 @@
 // Расчёты: лист, CR, столкновения, добыча, магазин, рыбалка. Сверено с таблицами DMG 2014, по которым они написаны.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyDamage, applyHeal, emptySheet, initiative, normalizeSheet, passivePerception, profBonus, saveBonus, spellStats } from "../src/lib/character.ts";
+import { applyDamage, applyHeal, applyLongRest, emptySheet, initiative, normalizeSheet, passivePerception, profBonus, saveBonus, spellStats } from "../src/lib/character.ts";
+import { pay, purseCp } from "../src/lib/coins.ts";
 import { crText, estimateCr, profBonus as crProf } from "../src/lib/cr.ts";
 import { difficultyOf, enemyRange, generateEncounter, multiplier, partyThresholds, xpForCr } from "../src/lib/encounter.ts";
 import { rollCoins, rollLoot as monsterLoot, rollTrophies } from "../src/lib/battle-loot.ts";
@@ -117,4 +118,24 @@ test("кубики", () => {
   assert.deepEqual(rollDice("2d6+3", () => 0.999).total, 15);
   assert.deepEqual(rollDice("1d8 - 1", () => 0).total, 0);
   assert.equal(rollDice("ерунда"), null);
+});
+
+test("оплата с разменом: как в приложении игрока, сумма сходится до медяка", () => {
+  const p = (gp, sp = 0, cp = 0, pp = 0, ep = 0) => ({ cp, sp, ep, gp, pp });
+  assert.deepEqual(pay(p(1), 5), { cp: 5, sp: 9, ep: 0, gp: 0, pp: 0 });
+  assert.deepEqual(pay(p(10, 5), 500), p(5, 5)); // мелочь уходит первой и возвращается разменом
+  assert.equal(pay(p(2), 201), null);
+  many(300, (r) => {
+    const purse = { cp: Math.floor(r() * 20), sp: Math.floor(r() * 20), ep: Math.floor(r() * 5), gp: Math.floor(r() * 30), pp: Math.floor(r() * 4) };
+    const cost = Math.floor(r() * (purseCp(purse) + 1));
+    const left = pay(purse, cost);
+    assert.equal(purseCp(left), purseCp(purse) - cost);
+    assert.ok(Object.values(left).every((n) => n >= 0));
+  });
+});
+
+test("длинный отдых заведённого вручную героя", () => {
+  const s = { ...emptySheet(), hpMax: 30, hpCurrent: 0, hpTemp: 5, hitDiceUsed: 3, deathFail: 2, slots: [{ max: 4, used: 3 }] };
+  const r = applyLongRest(s);
+  assert.deepEqual([r.hpCurrent, r.hpTemp, r.hitDiceUsed, r.deathFail, r.slots[0]], [30, 0, 0, 0, { max: 4, used: 0 }]);
 });

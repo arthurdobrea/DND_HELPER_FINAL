@@ -4,7 +4,7 @@ import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3"
 import { DATA_DIR, DB_PATH, MAP_DIR, PDF_DIR } from "@/lib/config";
 import * as schema from "./schema";
 
-type Db = BetterSQLite3Database<typeof schema>;
+type Db = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
 
 // Схема создаётся при старте — отдельный шаг миграций не нужен.
 const INIT_SQL = `
@@ -227,6 +227,76 @@ CREATE TABLE IF NOT EXISTS translations_ru (
   model TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS handouts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+  title TEXT NOT NULL DEFAULT '',
+  file TEXT NOT NULL,
+  src TEXT NOT NULL DEFAULT '',
+  shown_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS handouts_world_idx ON handouts(world_id);
+CREATE TABLE IF NOT EXISTS loot_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+  gift TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS loot_items_world_idx ON loot_items(world_id);
+CREATE TABLE IF NOT EXISTS loot_coins (
+  world_id INTEGER PRIMARY KEY REFERENCES worlds(id) ON DELETE CASCADE,
+  cp INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS loot_wants (
+  item_id INTEGER NOT NULL REFERENCES loot_items(id) ON DELETE CASCADE,
+  character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  PRIMARY KEY (item_id, character_id)
+);
+CREATE TABLE IF NOT EXISTS hero_marks (
+  character_id INTEGER PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
+  marks TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  goal TEXT NOT NULL DEFAULT '',
+  giver TEXT NOT NULL DEFAULT '',
+  reward TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS quests_world_idx ON quests(world_id);
+CREATE TABLE IF NOT EXISTS factions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  about TEXT NOT NULL DEFAULT '',
+  attitude INTEGER NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS factions_world_idx ON factions(world_id);
+CREATE TABLE IF NOT EXISTS threats (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  outcome TEXT NOT NULL DEFAULT '',
+  due INTEGER NOT NULL,
+  closed INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS threats_world_idx ON threats(world_id);
+CREATE TABLE IF NOT EXISTS shop_open (
+  world_id INTEGER PRIMARY KEY REFERENCES worlds(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS shop_orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  shop_item_id INTEGER NOT NULL REFERENCES shop_items(id) ON DELETE CASCADE,
+  qty INTEGER NOT NULL,
+  declined INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  UNIQUE (character_id, shop_item_id)
+);
 CREATE TABLE IF NOT EXISTS catalog (
   kind TEXT NOT NULL,
   key TEXT NOT NULL,
@@ -407,6 +477,12 @@ export function getDb(): Db {
     globalForDb.__dndSchema = INIT_SQL;
   }
   return globalForDb.__dndDb;
+}
+
+/** Закрыть базу, чтобы подменить её файл (восстановление копии). Следующий getDb откроет новую. */
+export function closeDb() {
+  globalForDb.__dndSqlite?.close();
+  globalForDb.__dndSqlite = globalForDb.__dndDb = globalForDb.__dndSchema = undefined;
 }
 
 export { schema };

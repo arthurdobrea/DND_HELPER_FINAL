@@ -101,6 +101,128 @@ export const shopItems = sqliteTable(
   (t) => [unique().on(t.worldId, t.itemKey)],
 );
 
+/** Магазин мира открыт для игроков: есть строка — товары видны на телефонах. */
+export const shopOpen = sqliteTable("shop_open", {
+  worldId: integer("world_id")
+    .primaryKey()
+    .references(() => worlds.id, { onDelete: "cascade" }),
+});
+
+/** Игрок просит купить вещь. Мастер продал — строка удаляется, отказал — declined, пока игрок не попросит снова. */
+export const shopOrders = sqliteTable(
+  "shop_orders",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    characterId: integer("character_id")
+      .notNull()
+      .references(() => characters.id, { onDelete: "cascade" }),
+    shopItemId: integer("shop_item_id")
+      .notNull()
+      .references(() => shopItems.id, { onDelete: "cascade" }),
+    qty: integer("qty").notNull(),
+    declined: integer("declined", { mode: "boolean" }).notNull().default(false),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [unique().on(t.characterId, t.shopItemId)],
+);
+
+/** Картинки для игроков (портрет, письмо, карта). shownAt — показана сейчас и с какого момента; в мире такая одна. */
+export const handouts = sqliteTable("handouts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  worldId: integer("world_id")
+    .notNull()
+    .references(() => worlds.id, { onDelete: "cascade" }),
+  title: text("title").notNull().default(""),
+  /** Имя файла в data/handouts/. */
+  file: text("file").notNull(),
+  /** Откуда взята: "map:12", "pin:7"; пусто — загружена. Повторный показ той же карты не плодит копии. */
+  src: text("src").notNull().default(""),
+  shownAt: integer("shown_at", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+});
+
+/** Добыча, выложенная игрокам на делёж. gift — вещь, готовая уйти герою (Gift без id). */
+export const lootItems = sqliteTable("loot_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  worldId: integer("world_id")
+    .notNull()
+    .references(() => worlds.id, { onDelete: "cascade" }),
+  gift: text("gift").notNull(),
+});
+
+/** Неподелённые монеты мира, в медных. */
+export const lootCoins = sqliteTable("loot_coins", {
+  worldId: integer("world_id")
+    .primaryKey()
+    .references(() => worlds.id, { onDelete: "cascade" }),
+  cp: integer("cp").notNull(),
+});
+
+/** Кто из героев просит вещь из добычи. */
+export const lootWants = sqliteTable(
+  "loot_wants",
+  {
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => lootItems.id, { onDelete: "cascade" }),
+    characterId: integer("character_id")
+      .notNull()
+      .references(() => characters.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.characterId] })],
+);
+
+/** Что герой навесил на врагов в текущем бою (HeroMark[]): присылает приложение игрока. */
+export const heroMarks = sqliteTable("hero_marks", {
+  characterId: integer("character_id")
+    .primaryKey()
+    .references(() => characters.id, { onDelete: "cascade" }),
+  marks: text("marks").notNull(),
+});
+
+export const QUEST_STATUSES = ["offered", "active", "done", "failed"] as const;
+export type QuestStatus = (typeof QUEST_STATUSES)[number];
+
+/** Квесты партии: что сделать, кто дал, что обещано. */
+export const quests = sqliteTable("quests", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  worldId: integer("world_id")
+    .notNull()
+    .references(() => worlds.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  goal: text("goal").notNull().default(""),
+  giver: text("giver").notNull().default(""),
+  reward: text("reward").notNull().default(""),
+  status: text("status").$type<QuestStatus>().notNull().default("active"),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+});
+
+/** Фракции и отношение к партии: от −3 (враги) до 3 (союзники). */
+export const factions = sqliteTable("factions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  worldId: integer("world_id")
+    .notNull()
+    .references(() => worlds.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  about: text("about").notNull().default(""),
+  attitude: integer("attitude").notNull().default(0),
+  /** Почему так относятся. */
+  reason: text("reason").notNull().default(""),
+});
+
+/** Угрозы со сроком. due — час мира (см. lib/world-time.ts), когда это случится. closed — предотвращено или уже сыграно. */
+export const threats = sqliteTable("threats", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  worldId: integer("world_id")
+    .notNull()
+    .references(() => worlds.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  /** Что случится, если не успеть. */
+  outcome: text("outcome").notNull().default(""),
+  due: integer("due").notNull(),
+  closed: integer("closed", { mode: "boolean" }).notNull().default(false),
+});
+
 export const STORY_KINDS = ["hook", "backstory", "deity", "boon"] as const;
 export type StoryKind = (typeof STORY_KINDS)[number];
 
